@@ -145,85 +145,112 @@ fun RestaurantDetailScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(140.dp)
+                        .height(180.dp)
                         .background(
                             Brush.linearGradient(
                                 colors = listOf(Color(restaurant.gradientFrom), Color(restaurant.gradientTo))
                             )
                         )
-                        .padding(16.dp)
                 ) {
-                    // In-app back button (min 44x44 touch target)
-                    Surface(
-                        modifier = Modifier
-                            .size(44.dp)
-                            .align(Alignment.TopStart)
-                            .clickable { onBack() },
-                        shape = CircleShape,
-                        color = Color.Black.copy(alpha = 0.35f)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Back to Food",
-                                tint = Color.White,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
+                    if (!restaurant.imageUrl.isNullOrBlank()) {
+                        AsyncImage(
+                            model = if (restaurant.imageUrl.startsWith("http")) restaurant.imageUrl else "https://vsdkaijsiuzommgqibse.supabase.co/storage/v1/object/public/catalog/${restaurant.imageUrl}",
+                            contentDescription = restaurant.name,
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = listOf(
+                                            Color.Black.copy(alpha = 0.25f),
+                                            Color.Transparent,
+                                            Color.Black.copy(alpha = 0.35f)
+                                        )
+                                    )
+                                )
+                        )
                     }
 
-                    Row(
-                        modifier = Modifier.align(Alignment.TopEnd),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(16.dp)
                     ) {
-                        if (restaurant.isPureVeg) {
-                            Surface(
-                                color = Color(0xFF16A34A),
-                                shape = RoundedCornerShape(8.dp)
-                            ) {
-                                Text(
-                                    text = "100% PURE VEG",
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Black,
-                                    color = Color.White,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        // In-app back button (min 44x44 touch target)
+                        Surface(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .align(Alignment.TopStart)
+                                .clickable { onBack() },
+                            shape = CircleShape,
+                            color = Color.Black.copy(alpha = 0.50f)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = "Back to Food",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(20.dp)
                                 )
                             }
                         }
 
-                        // Top-Right Cart Icon Button with Badge
-                        Surface(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clickable { onNavigateToCart() },
-                            shape = CircleShape,
-                            color = Color.Black.copy(alpha = 0.35f)
+                        Row(
+                            modifier = Modifier.align(Alignment.TopEnd),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Default.ShoppingCart,
-                                    contentDescription = "Cart",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                if (cart.itemCount > 0) {
-                                    Surface(
-                                        color = EvrryPrimaryBlue,
-                                        shape = CircleShape,
-                                        modifier = Modifier
-                                            .align(Alignment.TopEnd)
-                                            .offset(x = 2.dp, y = (-2).dp)
-                                            .size(18.dp)
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Text(
-                                                text = if (cart.itemCount > 99) "99+" else "${cart.itemCount}",
-                                                color = Color.White,
-                                                fontSize = 10.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                lineHeight = 10.sp
-                                            )
+                            if (restaurant.isPureVeg) {
+                                Surface(
+                                    color = Color(0xFF16A34A),
+                                    shape = RoundedCornerShape(8.dp)
+                                ) {
+                                    Text(
+                                        text = "100% PURE VEG",
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Black,
+                                        color = Color.White,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+
+                            // Top-Right Cart Icon Button with Badge
+                            Surface(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clickable { onNavigateToCart() },
+                                shape = CircleShape,
+                                color = Color.Black.copy(alpha = 0.50f)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Default.ShoppingCart,
+                                        contentDescription = "Cart",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    if (cart.itemCount > 0) {
+                                        Surface(
+                                            color = EvrryPrimaryBlue,
+                                            shape = CircleShape,
+                                            modifier = Modifier
+                                                .align(Alignment.TopEnd)
+                                                .offset(x = 2.dp, y = (-2).dp)
+                                                .size(18.dp)
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Text(
+                                                    text = if (cart.itemCount > 99) "99+" else "${cart.itemCount}",
+                                                    color = Color.White,
+                                                    fontSize = 10.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    lineHeight = 10.sp
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -263,138 +290,139 @@ fun RestaurantDetailScreen(
 
             // RESTAURANT METADATA
             item {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(Color.White)
-                        .padding(horizontal = 16.dp, vertical = 16.dp)
+                Surface(
+                    color = Color.White,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text(
-                            text = restaurant.name,
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.Black,
-                            color = EvrryDarkCharcoal,
-                            modifier = Modifier.weight(1f)
-                        )
-
-                        // Specialized Store Info button
-                        Surface(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .clickable { showInfoSheet = true },
-                            shape = CircleShape,
-                            color = EvrrySubtleSurface
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text("ℹ️", fontSize = 16.sp)
-                            }
-                        }
-                    }
-                    Text(
-                        text = restaurant.cuisines.joinToString(", "),
-                        fontSize = 13.sp,
-                        color = EvrryMutedText,
-                        modifier = Modifier.padding(top = 3.dp)
-                    )
+                            Text(
+                                text = restaurant.name,
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.Black,
+                                color = EvrryDarkCharcoal,
+                                modifier = Modifier.weight(1f)
+                            )
 
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Surface(
-                            color = Color(0xFF16A34A),
-                            shape = RoundedCornerShape(6.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            // Specialized Store Info button
+                            Surface(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .clickable { showInfoSheet = true },
+                                shape = CircleShape,
+                                color = EvrrySubtleSurface
                             ) {
-                                Text("★", fontSize = 10.sp, color = Color.White)
-                                Text(
-                                    text = "${restaurant.rating}",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White
-                                )
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text("ℹ️", fontSize = 15.sp)
+                                }
                             }
                         }
-
                         Text(
-                            text = if (cart.fulfillmentType == OrderFulfillmentType.PICKUP) "🛍️ ~${restaurant.pickupEtaMinutes} min pickup" else "🕒 ${restaurant.deliveryEtaMinutes} min delivery",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = EvrryDarkCharcoal
-                        )
-
-                        Text("•", fontSize = 12.sp, color = EvrryMutedText)
-
-                        Text(
-                            text = "📍 ${restaurant.area}",
+                            text = restaurant.cuisines.joinToString(", "),
                             fontSize = 12.sp,
                             color = EvrryMutedText
                         )
 
-                        Text("•", fontSize = 12.sp, color = EvrryMutedText)
-
-                        Text(
-                            text = "Rs ${restaurant.priceForTwo} for two",
-                            fontSize = 12.sp,
-                            color = EvrryDarkCharcoal
-                        )
-                    }
-
-                    if (restaurant.offer != null) {
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Surface(
-                            color = Color(0xFFFFF7ED),
-                            shape = RoundedCornerShape(10.dp),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFFEDD5))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
+                            Surface(
+                                color = Color(0xFF16A34A),
+                                shape = RoundedCornerShape(6.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Text("★", fontSize = 10.sp, color = Color.White)
+                                    Text(
+                                        text = "${restaurant.rating}",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White
+                                    )
+                                }
+                            }
+
                             Text(
-                                text = "🏷️ ${restaurant.offer}",
+                                text = if (cart.fulfillmentType == OrderFulfillmentType.PICKUP) "🛍️ ~${restaurant.pickupEtaMinutes}m" else "🕒 ${restaurant.deliveryEtaMinutes}m",
                                 fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFFC2410C),
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                fontWeight = FontWeight.Medium,
+                                color = EvrryDarkCharcoal
+                            )
+
+                            Text("•", fontSize = 12.sp, color = EvrryMutedText)
+
+                            Text(
+                                text = "📍 ${restaurant.area}",
+                                fontSize = 12.sp,
+                                color = EvrryMutedText,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
+
+                            Text("•", fontSize = 12.sp, color = EvrryMutedText)
+
+                            Text(
+                                text = "Rs ${restaurant.priceForTwo} for 2",
+                                fontSize = 12.sp,
+                                color = EvrryDarkCharcoal
                             )
                         }
-                    }
 
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    // Specialized Delivery vs Takeaway Switcher
-                    FulfillmentModeSwitcher(
-                        selectedType = cart.fulfillmentType,
-                        onTypeSelected = { exploreViewModel.setFulfillmentType(it) },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    if (cart.fulfillmentType == OrderFulfillmentType.PICKUP) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Surface(
-                            color = Color(0xFFEFF6FF),
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        if (restaurant.offer != null) {
+                            Surface(
+                                color = Color(0xFFFFF7ED),
+                                shape = RoundedCornerShape(8.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFFEDD5))
                             ) {
-                                Text("📍", fontSize = 14.sp)
-                                Column {
-                                    Text("Self-Pickup from Kitchen", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = EvrryPrimaryBlue)
-                                    Text(restaurant.fullAddress, fontSize = 11.sp, color = EvrryDarkCharcoal)
+                                Text(
+                                    text = "🏷️ ${restaurant.offer}",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFFC2410C),
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                )
+                            }
+                        }
+
+                        // Specialized Delivery vs Takeaway Switcher
+                        FulfillmentModeSwitcher(
+                            selectedType = cart.fulfillmentType,
+                            onTypeSelected = { exploreViewModel.setFulfillmentType(it) },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        if (cart.fulfillmentType == OrderFulfillmentType.PICKUP) {
+                            Surface(
+                                color = Color(0xFFEFF6FF),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text("📍", fontSize = 14.sp)
+                                    Column {
+                                        Text("Self-Pickup from Kitchen", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = EvrryPrimaryBlue)
+                                        Text(restaurant.fullAddress, fontSize = 11.sp, color = EvrryDarkCharcoal)
+                                    }
                                 }
                             }
                         }
@@ -621,25 +649,23 @@ private fun MenuItemRow(
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Surface(
-                    modifier = Modifier.size(64.dp),
-                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.size(88.dp),
+                    shape = RoundedCornerShape(14.dp),
                     color = Color(0xFFFFF7ED),
                     border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFFEDD5))
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        if (!item.imageUrl.isNullOrBlank()) {
-                            AsyncImage(
-                                model = if (item.imageUrl.startsWith("http")) item.imageUrl else "https://vsdkaijsiuzommgqibse.supabase.co/storage/v1/object/public/catalog/${item.imageUrl}",
-                                contentDescription = item.title,
-                                modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)),
-                                contentScale = ContentScale.Crop
-                            )
+                        val foodImg = if (!item.imageUrl.isNullOrBlank()) {
+                            if (item.imageUrl.startsWith("http")) item.imageUrl else "https://vsdkaijsiuzommgqibse.supabase.co/storage/v1/object/public/catalog/${item.imageUrl}"
                         } else {
-                            Text(
-                                text = if (item.veg) "🥗" else "🍗",
-                                fontSize = 26.sp
-                            )
+                            if (item.veg) "https://images.unsplash.com/photo-1540420773420-3366772f4999?w=600&q=80" else "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=600&q=80"
                         }
+                        AsyncImage(
+                            model = foodImg,
+                            contentDescription = item.title,
+                            modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(14.dp)),
+                            contentScale = ContentScale.Crop
+                        )
                     }
                 }
 

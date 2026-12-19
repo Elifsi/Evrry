@@ -13,6 +13,7 @@ import androidx.compose.material.icons.rounded.CallEnd
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MicOff
 import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.Phone
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -33,11 +34,8 @@ import com.elifsi.evrry.consumer.ui.theme.EvrryPrimaryBlue
 import com.elifsi.evrry.consumer.viewmodel.CallViewModel
 
 /**
- * WhatsApp-Grade Fullscreen Audio Voice Call Screen
- * Modeled after WhatsApp iOS / Android calling UI
- * Features: Pulsing animated avatar rings, active duration ticker,
- * hardware mute/speaker toggles, E2EE verification badge, and cellular fallback.
- * Platform: Evrry Super App (Consumer Android)
+ * Enhanced WhatsApp/FaceTime Grade Fullscreen Audio Voice Call Screen
+ * Powered by LiveKit Cloud WebRTC Media Engine
  * Elifsi Technologies Private Limited
  */
 @Composable
@@ -48,16 +46,25 @@ fun VoiceCallScreen(
 ) {
     val context = LocalContext.current
 
-    // Pulsing animation for avatar when ringing or connected
+    // Pulsing animation for avatar and connection waves
     val infiniteTransition = rememberInfiniteTransition(label = "pulse")
-    val pulseScale by infiniteTransition.animateFloat(
+    val pulseScale1 by infiniteTransition.animateFloat(
         initialValue = 1f,
-        targetValue = 1.15f,
+        targetValue = 1.25f,
         animationSpec = infiniteRepeatable(
-            animation = tween(1400, easing = FastOutSlowInEasing),
+            animation = tween(1600, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
-        label = "scale"
+        label = "scale1"
+    )
+    val pulseScale2 by infiniteTransition.animateFloat(
+        initialValue = 1f,
+        targetValue = 1.45f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(2200, easing = LinearOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "scale2"
     )
 
     // Automatically navigate back when call transitions to ENDED
@@ -73,9 +80,9 @@ fun VoiceCallScreen(
             .background(
                 Brush.verticalGradient(
                     listOf(
-                        Color(0xFF0B172A), // Dark Charcoal
-                        Color(0xFF1E293B),
-                        Color(0xFF0F172A)
+                        Color(0xFF0A0F1D), // Deep Midnight
+                        Color(0xFF0F172A), // Dark Slate
+                        Color(0xFF0B132B)
                     )
                 )
             )
@@ -89,42 +96,78 @@ fun VoiceCallScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // TOP HEADER: E2EE NOTICE & CALL STATUS
+            // TOP HEADER: LIVEKIT BADGES & CALL STATUS
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                // E2EE Lock Pill
-                Surface(
-                    color = Color.White.copy(alpha = 0.1f),
-                    shape = RoundedCornerShape(12.dp)
+                // LiveKit Cloud & E2EE Badges
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    // Security pill
+                    Surface(
+                        color = Color.White.copy(alpha = 0.08f),
+                        shape = RoundedCornerShape(20.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.12f))
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Lock,
-                            contentDescription = null,
-                            tint = Color(0xFFFDE047),
-                            modifier = Modifier.size(12.dp)
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Lock,
+                                contentDescription = null,
+                                tint = Color(0xFFFDE047),
+                                modifier = Modifier.size(11.dp)
+                            )
+                            Text(
+                                text = "End-to-End Encrypted",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = Color.White.copy(alpha = 0.9f)
+                            )
+                        }
+                    }
+
+                    // LiveKit WebRTC Indicator
+                    Surface(
+                        color = if (session.isLiveKitConnected) Color(0xFF10B981).copy(alpha = 0.15f) else Color(0xFFF59E0B).copy(alpha = 0.15f),
+                        shape = RoundedCornerShape(20.dp),
+                        border = androidx.compose.foundation.BorderStroke(
+                            1.dp,
+                            if (session.isLiveKitConnected) Color(0xFF10B981).copy(alpha = 0.4f) else Color(0xFFF59E0B).copy(alpha = 0.4f)
                         )
-                        Text(
-                            text = "End-to-End Encrypted",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = Color.White.copy(alpha = 0.9f)
-                        )
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(7.dp)
+                                    .clip(CircleShape)
+                                    .background(if (session.isLiveKitConnected) Color(0xFF10B981) else Color(0xFFF59E0B))
+                            )
+                            Text(
+                                text = if (session.isLiveKitConnected) "LiveKit HD" else "Connecting...",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (session.isLiveKitConnected) Color(0xFF34D399) else Color(0xFFFBBF24)
+                            )
+                        }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
                 // CALLEE NAME
                 Text(
                     text = session.calleeName,
-                    fontSize = 26.sp,
+                    fontSize = 28.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color.White
                 )
@@ -132,30 +175,47 @@ fun VoiceCallScreen(
                 // CALL STATUS / DURATION
                 Text(
                     text = when (session.state) {
-                        CallState.CONNECTING -> "Connecting..."
-                        CallState.RINGING -> "Ringing..."
+                        CallState.CONNECTING -> "Connecting to LiveKit room..."
+                        CallState.RINGING -> "Ringing (${session.roomName})..."
                         CallState.CONNECTED -> callViewModel.formatDuration(session.durationSeconds)
                         CallState.ENDED -> "Call Ended"
                     },
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Normal,
-                    color = Color.White.copy(alpha = 0.7f)
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = if (session.state == CallState.CONNECTED) Color(0xFF38BDF8) else Color.White.copy(alpha = 0.65f)
                 )
+
+                // Participants in room
+                if (session.state == CallState.CONNECTED) {
+                    Text(
+                        text = if (session.participantCount > 1) "In Call • ${session.participantCount} Participants" else "Waiting for counterpart...",
+                        fontSize = 12.sp,
+                        color = Color.White.copy(alpha = 0.5f)
+                    )
+                }
             }
 
-            // CENTER: PULSING CALL AVATAR
+            // CENTER: PULSING CALL AVATAR & RIPPLES
             Box(
                 contentAlignment = Alignment.Center,
-                modifier = Modifier.size(200.dp)
+                modifier = Modifier.size(240.dp)
             ) {
-                // Outer Glow Pulse Ring
-                if (session.state == CallState.RINGING || session.state == CallState.CONNECTED) {
+                // Secondary Outer Ripple
+                if (session.state == CallState.CONNECTED || session.state == CallState.RINGING) {
                     Box(
                         modifier = Modifier
-                            .size(170.dp)
-                            .scale(pulseScale)
+                            .size(220.dp)
+                            .scale(pulseScale2)
                             .clip(CircleShape)
-                            .background(EvrryPrimaryBlue.copy(alpha = 0.2f))
+                            .background(EvrryPrimaryBlue.copy(alpha = 0.08f))
+                    )
+                    // Primary Outer Pulse Ring
+                    Box(
+                        modifier = Modifier
+                            .size(175.dp)
+                            .scale(pulseScale1)
+                            .clip(CircleShape)
+                            .background(EvrryPrimaryBlue.copy(alpha = 0.18f))
                     )
                 }
 
@@ -164,12 +224,12 @@ fun VoiceCallScreen(
                     modifier = Modifier.size(130.dp),
                     shape = CircleShape,
                     color = Color(0xFF1E293B),
-                    border = androidx.compose.foundation.BorderStroke(2.dp, EvrryPrimaryBlue)
+                    border = androidx.compose.foundation.BorderStroke(3.dp, Brush.linearGradient(listOf(Color(0xFF38BDF8), EvrryPrimaryBlue)))
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Text(
                             text = session.calleeName.take(2).uppercase(),
-                            fontSize = 42.sp,
+                            fontSize = 44.sp,
                             fontWeight = FontWeight.Black,
                             color = Color.White
                         )
@@ -177,97 +237,85 @@ fun VoiceCallScreen(
                 }
             }
 
-            // BOTTOM CONTROLS DOCK
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(20.dp)
+            // BOTTOM CONTROLS DOCK (Glassmorphic)
+            Surface(
+                color = Color(0xFF1E293B).copy(alpha = 0.85f),
+                shape = RoundedCornerShape(32.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.1f)),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                // Secondary Controls Row: Speaker, Cellular Fallback, Mute
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 18.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // SPEAKER BUTTON
-                    CallActionButton(
-                        icon = Icons.Rounded.VolumeUp,
-                        label = "Speaker",
-                        isActive = session.isSpeakerOn,
-                        onClick = { callViewModel.toggleSpeaker() }
-                    )
+                    // MUTE TOGGLE
+                    IconButton(
+                        onClick = { callViewModel.toggleMute() },
+                        modifier = Modifier
+                            .size(54.dp)
+                            .clip(CircleShape)
+                            .background(if (session.isMuted) Color(0xFFEF4444).copy(alpha = 0.25f) else Color.White.copy(alpha = 0.1f))
+                    ) {
+                        Icon(
+                            imageVector = if (session.isMuted) Icons.Rounded.MicOff else Icons.Rounded.Mic,
+                            contentDescription = "Mute",
+                            tint = if (session.isMuted) Color(0xFFF87171) else Color.White,
+                            modifier = Modifier.size(26.dp)
+                        )
+                    }
 
-                    // CELLULAR SIM CALL FALLBACK BUTTON (Nepal direct dial)
-                    CallActionButton(
-                        icon = Icons.Rounded.Phone,
-                        label = "SIM Call",
-                        isActive = false,
-                        onClick = { callViewModel.dialCellularFallback(context) }
-                    )
+                    // SPEAKERPHONE TOGGLE
+                    IconButton(
+                        onClick = { callViewModel.toggleSpeaker() },
+                        modifier = Modifier
+                            .size(54.dp)
+                            .clip(CircleShape)
+                            .background(if (session.isSpeakerOn) Color(0xFF38BDF8).copy(alpha = 0.25f) else Color.White.copy(alpha = 0.1f))
+                    ) {
+                        Icon(
+                            imageVector = if (session.isSpeakerOn) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff,
+                            contentDescription = "Speaker",
+                            tint = if (session.isSpeakerOn) Color(0xFF38BDF8) else Color.White,
+                            modifier = Modifier.size(26.dp)
+                        )
+                    }
 
-                    // MUTE BUTTON
-                    CallActionButton(
-                        icon = if (session.isMuted) Icons.Rounded.MicOff else Icons.Rounded.Mic,
-                        label = if (session.isMuted) "Unmute" else "Mute",
-                        isActive = session.isMuted,
-                        onClick = { callViewModel.toggleMute() }
-                    )
-                }
+                    // CELLULAR GSM SIM FALLBACK
+                    IconButton(
+                        onClick = { callViewModel.dialCellularFallback(context) },
+                        modifier = Modifier
+                            .size(54.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF10B981).copy(alpha = 0.15f))
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Phone,
+                            contentDescription = "Direct GSM SIM Dial",
+                            tint = Color(0xFF34D399),
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
 
-                // RED END CALL BUTTON
-                FloatingActionButton(
-                    onClick = {
-                        callViewModel.endCall()
-                        onCallEnded()
-                    },
-                    containerColor = Color(0xFFEF4444), // Crimson Red
-                    contentColor = Color.White,
-                    shape = CircleShape,
-                    modifier = Modifier.size(68.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.CallEnd,
-                        contentDescription = "End Call",
-                        modifier = Modifier.size(32.dp)
-                    )
+                    // END CALL BUTTON
+                    IconButton(
+                        onClick = { callViewModel.endCall() },
+                        modifier = Modifier
+                            .size(60.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFFDC2626))
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.CallEnd,
+                            contentDescription = "End Call",
+                            tint = Color.White,
+                            modifier = Modifier.size(30.dp)
+                        )
+                    }
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun CallActionButton(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    isActive: Boolean,
-    onClick: () -> Unit
-) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        Surface(
-            modifier = Modifier
-                .size(54.dp)
-                .clip(CircleShape)
-                .clickable(onClick = onClick),
-            shape = CircleShape,
-            color = if (isActive) Color.White else Color.White.copy(alpha = 0.15f)
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = label,
-                    tint = if (isActive) EvrryDarkCharcoal else Color.White,
-                    modifier = Modifier.size(24.dp)
-                )
-            }
-        }
-        Text(
-            text = label,
-            fontSize = 11.sp,
-            color = Color.White.copy(alpha = 0.8f),
-            fontWeight = FontWeight.Medium
-        )
     }
 }

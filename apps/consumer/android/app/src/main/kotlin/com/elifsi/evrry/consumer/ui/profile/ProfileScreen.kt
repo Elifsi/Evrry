@@ -86,15 +86,14 @@ fun ProfileScreen(
 
     var showQrModal by remember { mutableStateOf(false) }
     var showLogoutConfirm by remember { mutableStateOf(false) }
-    var showDeleteAccountDialog by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
             .background(Color(0xFFF9FBFF))
-            .padding(horizontal = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-        contentPadding = PaddingValues(top = 20.dp, bottom = 100.dp)
+            .padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(top = 16.dp, bottom = 100.dp)
     ) {
         // 1. PAGE TITLE
         item {
@@ -277,6 +276,135 @@ fun ProfileScreen(
             }
         }
 
+        // 2.7 REWARDS & CUSTOMER RETENTION HUB (Japanese Stamp Card + Daily Coins)
+        item {
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = Color.White,
+                border = androidx.compose.foundation.BorderStroke(1.dp, EvrrySubtleBorder),
+                shadowElevation = 2.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onNavigateToRewards() }
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Surface(
+                                shape = CircleShape,
+                                color = Color(0xFFFEF2F2),
+                                modifier = Modifier.size(36.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text("💮", fontSize = 16.sp)
+                                }
+                            }
+                            Column {
+                                Text(
+                                    text = "Rewards & Loyalty Hub",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp,
+                                    color = EvrryDarkCharcoal
+                                )
+                                Text(
+                                    text = "Silver Voyager • 840 Points (1,160 to Gold)",
+                                    fontSize = 12.sp,
+                                    color = EvrryMutedText
+                                )
+                            }
+                        }
+
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = Color(0xFFEFF6FF)
+                        ) {
+                            Text(
+                                text = "View Hub >",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = EvrryPrimaryBlue,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    // Japanese Stamp Card Mini Bar & Daily Coins
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        // Stamp card preview
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = Color(0xFFFFFDF8),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFF2DDB5)),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Column(modifier = Modifier.padding(10.dp)) {
+                                Text(
+                                    text = "💮 Stamp Card",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFFB45309)
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text("6/10", fontWeight = FontWeight.Black, fontSize = 14.sp, color = EvrryDarkCharcoal)
+                                    Text("stamps", fontSize = 11.sp, color = EvrryMutedText)
+                                }
+                                Text(
+                                    text = "4 left for Rs 500 rebate",
+                                    fontSize = 10.sp,
+                                    color = Color(0xFFDC2626),
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+
+                        // Daily coins preview
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = Color(0xFFF0FDF4),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFBBF7D0)),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Column(modifier = Modifier.padding(10.dp)) {
+                                Text(
+                                    text = "🪙 Daily Coins",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFF15803D)
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text("320", fontWeight = FontWeight.Black, fontSize = 14.sp, color = EvrryDarkCharcoal)
+                                    Text("coins", fontSize = 11.sp, color = EvrryMutedText)
+                                }
+                                Text(
+                                    text = "Claim +30 today 🔥",
+                                    fontSize = 10.sp,
+                                    color = Color(0xFF16A34A),
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         // 3. DEDICATED CARDS / ROWS
 
         // 2. Payment Methods (eSewa, Khalti, Fonepay, Cards)
@@ -346,18 +474,18 @@ fun ProfileScreen(
         item {
             ProfileNavRow(
                 icon = Icons.Default.AutoAwesome,
-                title = "AI & Voice Concierge",
-                subtitle = "4 Persona Models (Ellie, Rony, Jenny, Suka)",
+                title = "AI Concierge",
+                subtitle = "Ellie Everyday Guide & Pro Reasoning",
                 onClick = onNavigateToAiSettings
             )
         }
 
-        // 9. App Settings & Chat Backup
+        // 9. App Settings
         item {
             ProfileNavRow(
                 icon = Icons.Default.Settings,
-                title = "App Settings & Backup",
-                subtitle = "Google Drive chat backup, biometrics & notifications",
+                title = "App Settings",
+                subtitle = "Theme, notifications, permissions & cache",
                 onClick = onNavigateToAppSettings
             )
         }
@@ -366,75 +494,41 @@ fun ProfileScreen(
         item {
             ProfileNavRow(
                 icon = Icons.Default.Security,
-                title = "Privacy & Encryption",
-                subtitle = "Signal-grade Double Ratchet E2EE",
+                title = "Privacy & Security",
+                subtitle = "Password, backup, encryption & account deletion",
                 onClick = onNavigateToPrivacySecurity
             )
         }
 
-        // 11. Account Actions & Danger Zone
+        // 11. Sign Out Action
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                // Sign Out Button
-                Surface(
-                    onClick = { showLogoutConfirm = true },
-                    shape = RoundedCornerShape(16.dp),
-                    color = Color.White,
-                    shadowElevation = 1.dp,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .border(1.dp, EvrrySubtleBorder, RoundedCornerShape(16.dp))
+            Surface(
+                onClick = { showLogoutConfirm = true },
+                shape = RoundedCornerShape(16.dp),
+                color = Color.White,
+                shadowElevation = 1.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, EvrrySubtleBorder, RoundedCornerShape(16.dp))
+            ) {
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
                 ) {
-                    Row(
-                        modifier = Modifier.padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ExitToApp,
-                            contentDescription = "Sign Out",
-                            tint = EvrryDarkCharcoal,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Sign Out",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = EvrryDarkCharcoal
-                        )
-                    }
-                }
-
-                // Delete Account Button (30-Day Industry Standard Grace Period)
-                Surface(
-                    onClick = { showDeleteAccountDialog = true },
-                    shape = RoundedCornerShape(16.dp),
-                    color = Color.White,
-                    shadowElevation = 1.dp,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .border(1.dp, Color(0xFFFECACA), RoundedCornerShape(16.dp))
-                ) {
-                    Row(
-                        modifier = Modifier.padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.DeleteForever,
-                            contentDescription = "Delete Account",
-                            tint = Color(0xFFEF4444),
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Schedule Account Deletion (30 Days)",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFFEF4444)
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ExitToApp,
+                        contentDescription = "Sign Out",
+                        tint = Color(0xFFEF4444),
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Sign Out",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFFEF4444)
+                    )
                 }
             }
         }
@@ -458,7 +552,7 @@ fun ProfileScreen(
                 Button(
                     onClick = {
                         showLogoutConfirm = false
-                        authViewModel?.resetToPhoneInput()
+                        authViewModel?.logout()
                         onLogout()
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444))
@@ -468,52 +562,6 @@ fun ProfileScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showLogoutConfirm = false }) {
-                    Text("Cancel", color = EvrryDarkCharcoal)
-                }
-            }
-        )
-    }
-
-    // 30-DAY ACCOUNT DELETION DIALOG (APPLE APP STORE 5.1.1(v) & GDPR COMPLIANT)
-    if (showDeleteAccountDialog) {
-        AlertDialog(
-            onDismissRequest = { showDeleteAccountDialog = false },
-            title = {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Default.Warning, contentDescription = null, tint = Color(0xFFEF4444))
-                    Text("Delete Account", fontWeight = FontWeight.Bold, color = Color(0xFFEF4444))
-                }
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "Are you sure you want to schedule your Evrry account for deletion?",
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 13.sp,
-                        color = EvrryDarkCharcoal
-                    )
-                    Text(
-                        text = "Industry standard 30-day grace period: Your profile, orders, and chats will be deactivated immediately. If you change your mind, simply log in within 30 days to cancel the request. After 30 days, all your data will be permanently purged.",
-                        fontSize = 12.sp,
-                        color = EvrryMutedText,
-                        lineHeight = 16.sp
-                    )
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showDeleteAccountDialog = false
-                        authViewModel?.deleteAccount()
-                        onLogout()
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444))
-                ) {
-                    Text("Schedule Deletion", fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDeleteAccountDialog = false }) {
                     Text("Cancel", color = EvrryDarkCharcoal)
                 }
             }

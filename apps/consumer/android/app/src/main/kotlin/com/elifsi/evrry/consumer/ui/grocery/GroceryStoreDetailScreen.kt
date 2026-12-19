@@ -22,10 +22,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 import com.elifsi.evrry.consumer.model.*
 import com.elifsi.evrry.consumer.ui.theme.*
 import com.elifsi.evrry.consumer.viewmodel.ExploreViewModel
@@ -183,11 +185,45 @@ fun GroceryStoreDetailScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(store.emoji, fontSize = 28.sp)
-                            Column {
-                                Text(store.name, fontSize = 16.sp, fontWeight = FontWeight.Black, color = EvrryDarkCharcoal)
-                                Text(store.area, fontSize = 12.sp, color = EvrryMutedText)
+                        Row(
+                            modifier = Modifier.weight(1f, fill = false),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(Color(0xFFF1F5F9)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (!store.imageUrl.isNullOrBlank()) {
+                                    AsyncImage(
+                                        model = store.imageUrl,
+                                        contentDescription = store.name,
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentScale = ContentScale.Crop
+                                    )
+                                } else {
+                                    Text(store.emoji, fontSize = 28.sp)
+                                }
+                            }
+                            Column(modifier = Modifier.weight(1f, fill = false)) {
+                                Text(
+                                    text = store.name,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = EvrryDarkCharcoal,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = store.area,
+                                    fontSize = 12.sp,
+                                    color = EvrryMutedText,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                         }
                         Surface(
@@ -200,6 +236,7 @@ fun GroceryStoreDetailScreen(
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color(0xFF047857),
+                                maxLines = 1,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                             )
                         }
@@ -348,11 +385,18 @@ fun GroceryStoreDetailScreen(
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(46.dp)
-                                        .background(Color(0xFFF1F5F9), RoundedCornerShape(12.dp)),
+                                        .size(54.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(Color(0xFFF1F5F9)),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Text("🛍️", fontSize = 22.sp)
+                                    val prodImg = product.imageUrl ?: GroceryCatalogData.getCategorySampleImage(product.categoryId)
+                                    AsyncImage(
+                                        model = prodImg,
+                                        contentDescription = product.title,
+                                        modifier = Modifier.fillMaxSize().padding(2.dp),
+                                        contentScale = ContentScale.Crop
+                                    )
                                 }
 
                                 if (product.discountPercent > 0) {

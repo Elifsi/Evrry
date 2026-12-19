@@ -71,6 +71,7 @@ data class GroceryStore(
     val openingHours: String = "7:30 AM – 9:30 PM",
     val badge: String = "Verified Store",
     val emoji: String = "🏪",
+    val imageUrl: String? = null,
     val featuredTags: List<String> = emptyList(),
     val aisles: List<String> = listOf("Fresh Produce", "Dairy & Bakery", "Pantry & Grains", "Snacks & Drinks", "Household")
 )
@@ -97,7 +98,8 @@ data class GroceryProduct(
     val imageUrl: String? = null,
     val tags: List<String> = emptyList(),
     val variants: List<GroceryProductVariant> = emptyList(),
-    val storeId: String? = null
+    val storeId: String? = null,
+    val isBestseller: Boolean = false
 )
 
 object GroceryCatalogData {
@@ -198,6 +200,7 @@ object GroceryCatalogData {
             maxPerOrder = 6,
             isPerishable = true,
             shelfLife = "Use within 2 days of delivery",
+            imageUrl = "https://images.unsplash.com/photo-1550583724-b2692b85b150?w=600&q=80",
             tags = listOf("Bestseller", "Daily Essential", "Morning Fresh"),
             variants = listOf(
                 GroceryProductVariant(
@@ -240,6 +243,7 @@ object GroceryCatalogData {
             maxPerOrder = 4,
             isPerishable = true,
             shelfLife = "Best before 14 days",
+            imageUrl = "https://images.unsplash.com/photo-1582722872445-44dc5f7e3c8f?w=600&q=80",
             tags = listOf("Daily Pack", "Farm Fresh"),
             variants = listOf(
                 GroceryProductVariant(
@@ -282,6 +286,7 @@ object GroceryCatalogData {
             maxPerOrder = 3,
             isPerishable = true,
             shelfLife = "Best before 3 days",
+            imageUrl = "https://images.unsplash.com/photo-1509440159596-0249088772ff?w=600&q=80",
             tags = listOf("Oven Fresh")
         ),
         GroceryProduct(
@@ -302,6 +307,7 @@ object GroceryCatalogData {
             maxPerOrder = 2,
             isPerishable = false,
             shelfLife = "Best before 6 months",
+            imageUrl = "https://images.unsplash.com/photo-1589985270826-4b7bb135bc9d?w=600&q=80",
             tags = listOf("Pure Himalayan", "Aroma")
         ),
 
@@ -324,6 +330,7 @@ object GroceryCatalogData {
             maxPerOrder = 3,
             isPerishable = true,
             shelfLife = "Store in a cool dry place",
+            imageUrl = "https://images.unsplash.com/photo-1518977676601-b53f82aba655?w=600&q=80",
             tags = listOf("Pahari Alu", "Kitchen Base")
         ),
         GroceryProduct(
@@ -343,6 +350,7 @@ object GroceryCatalogData {
             stockQuantity = 35,
             maxPerOrder = 3,
             isPerishable = true,
+            imageUrl = "https://images.unsplash.com/photo-1618512496248-a07fe83aa8cb?w=600&q=80",
             tags = listOf("Daily Essential")
         ),
         GroceryProduct(
@@ -363,6 +371,7 @@ object GroceryCatalogData {
             maxPerOrder = 2,
             isPerishable = true,
             shelfLife = "Freshly harvested this morning",
+            imageUrl = "https://images.unsplash.com/photo-1576045057995-568f588f82fb?w=600&q=80",
             tags = listOf("Organic", "Rich in Iron")
         ),
         GroceryProduct(
@@ -382,6 +391,7 @@ object GroceryCatalogData {
             stockQuantity = 20,
             maxPerOrder = 3,
             isPerishable = true,
+            imageUrl = "https://images.unsplash.com/photo-1560806887-1e4cd0b6cbd6?w=600&q=80",
             tags = listOf("Direct from Jumla", "Crisp & Sweet")
         ),
 
@@ -404,6 +414,7 @@ object GroceryCatalogData {
             maxPerOrder = 4,
             isPerishable = false,
             shelfLife = "Best before 9 months",
+            imageUrl = "https://images.unsplash.com/photo-1612927601601-6638404737ce?w=600&q=80",
             tags = listOf("National Favorite", "Ready to Eat")
         ),
         GroceryProduct(
@@ -424,6 +435,7 @@ object GroceryCatalogData {
             maxPerOrder = 4,
             isPerishable = false,
             shelfLife = "Best before 9 months",
+            imageUrl = "https://images.unsplash.com/photo-1569718212165-3a8278d5f624?w=600&q=80",
             tags = listOf("Classic Taste")
         ),
         GroceryProduct(
@@ -443,6 +455,7 @@ object GroceryCatalogData {
             stockQuantity = 50,
             maxPerOrder = 6,
             isPerishable = false,
+            imageUrl = "https://images.unsplash.com/photo-1607330289024-1535c6b4e1c1?w=600&q=80",
             tags = listOf("Extra Spicy", "Trending")
         ),
 
@@ -465,6 +478,7 @@ object GroceryCatalogData {
             maxPerOrder = 3,
             isPerishable = false,
             shelfLife = "Best before 12 months",
+            imageUrl = "https://images.unsplash.com/photo-1474979266404-7eaacbcd87c5?w=600&q=80",
             tags = listOf("Pure Kacchi Ghani", "Traditional Aroma")
         ),
         GroceryProduct(
@@ -485,6 +499,7 @@ object GroceryCatalogData {
             maxPerOrder = 2,
             isPerishable = false,
             shelfLife = "Best before 12 months",
+            imageUrl = "https://images.unsplash.com/photo-1586201375761-83865001e31c?w=600&q=80",
             tags = listOf("Daily Rice", "Aged Grains")
         ),
         GroceryProduct(
@@ -504,6 +519,7 @@ object GroceryCatalogData {
             stockQuantity = 30,
             maxPerOrder = 3,
             isPerishable = false,
+            imageUrl = "https://images.unsplash.com/photo-1597481499750-3e6b22637e12?w=600&q=80",
             tags = listOf("Jhapa Gardens", "Rich Liquor")
         ),
 
@@ -525,6 +541,7 @@ object GroceryCatalogData {
             stockQuantity = 35,
             maxPerOrder = 3,
             isPerishable = false,
+            imageUrl = "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=600&q=80",
             tags = listOf("Antibacterial", "Family Hygiene")
         ),
         GroceryProduct(
@@ -544,6 +561,7 @@ object GroceryCatalogData {
             stockQuantity = 24,
             maxPerOrder = 2,
             isPerishable = false,
+            imageUrl = "https://images.unsplash.com/photo-1585421514738-01798e348b17?w=600&q=80",
             tags = listOf("Tough Stain Removal")
         )
     )
@@ -565,6 +583,7 @@ object GroceryCatalogData {
             openingHours = "7:30 AM – 9:30 PM",
             badge = "🌟 Flagship Supermarket",
             emoji = "🏬",
+            imageUrl = "https://images.unsplash.com/photo-1578916171728-46686eac8d58?w=800&q=80",
             featuredTags = listOf("Supermarket", "Imported Goods", "Bakery", "Full Grocery"),
             aisles = listOf("Fresh Produce", "Dairy & Bakery", "Pantry & Grains", "Snacks & Drinks", "Household")
         ),
@@ -584,6 +603,7 @@ object GroceryCatalogData {
             openingHours = "7:00 AM – 9:00 PM",
             badge = "⚡ Fast Neighborhood Mart",
             emoji = "🏪",
+            imageUrl = "https://images.unsplash.com/photo-1542838132-92c53300491e?w=800&q=80",
             featuredTags = listOf("Neighborhood Mart", "Daily Produce", "Fast Dispatch"),
             aisles = listOf("Fresh Produce", "Dairy & Bakery", "Pantry & Grains", "Snacks & Drinks", "Household")
         ),
@@ -603,6 +623,7 @@ object GroceryCatalogData {
             openingHours = "8:00 AM – 8:00 PM",
             badge = "🥬 100% Organic Certified",
             emoji = "🌱",
+            imageUrl = "https://images.unsplash.com/photo-1610348725531-843dff563e2c?w=800&q=80",
             featuredTags = listOf("Organic", "Himalayan Grains", "Raw Honey", "Pesticide Free"),
             aisles = listOf("Fresh Produce", "Dairy & Bakery", "Pantry & Grains", "Snacks & Drinks", "Household")
         ),
@@ -622,6 +643,7 @@ object GroceryCatalogData {
             openingHours = "8:30 AM – 9:00 PM",
             badge = "🧀 Gourmet & Imported",
             emoji = "🛒",
+            imageUrl = "https://images.unsplash.com/photo-1583258292688-d0213dc5a3a8?w=800&q=80",
             featuredTags = listOf("Gourmet", "Artisanal Cheese", "Bakery", "Imported"),
             aisles = listOf("Fresh Produce", "Dairy & Bakery", "Pantry & Grains", "Snacks & Drinks", "Household")
         ),
@@ -641,6 +663,7 @@ object GroceryCatalogData {
             openingHours = "6:30 AM – 10:00 PM",
             badge = "🥛 Instant Local Kirana",
             emoji = "🥤",
+            imageUrl = "https://images.unsplash.com/photo-1604719312566-8912e9227c6a?w=800&q=80",
             featuredTags = listOf("Local Kirana", "Quick Snacks", "Cold Dairy", "Low Min Order"),
             aisles = listOf("Fresh Produce", "Dairy & Bakery", "Pantry & Grains", "Snacks & Drinks", "Household")
         )
@@ -1235,4 +1258,62 @@ object GroceryCatalogData {
             tags = listOf("Butter Cookies", "Chiya Dip")
         )
     )
+
+    fun getCategorySampleImage(categoryId: String): String = when (categoryId.lowercase()) {
+        "dairy" -> "https://images.unsplash.com/photo-1550583724-b2692b85b150?w=600&q=80"
+        "produce" -> "https://images.unsplash.com/photo-1610348725531-843dff563e2c?w=600&q=80"
+        "instant" -> "https://images.unsplash.com/photo-1612927601601-6638404737ce?w=600&q=80"
+        "staples", "pantry" -> "https://images.unsplash.com/photo-1586201375761-83865001e31c?w=600&q=80"
+        "beverages", "drinks" -> "https://images.unsplash.com/photo-1622483767028-3f66f32aef97?w=600&q=80"
+        "bakery" -> "https://images.unsplash.com/photo-1509440159596-0249088772ff?w=600&q=80"
+        "cleaning" -> "https://images.unsplash.com/photo-1585421514738-01798e348b17?w=600&q=80"
+        "personal" -> "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=600&q=80"
+        "munchies", "snacks" -> "https://images.unsplash.com/photo-1549007994-cb92caebd54b?w=600&q=80"
+        else -> "https://images.unsplash.com/photo-1542838132-92c53300491e?w=600&q=80"
+    }
+
+    fun getSampleImagesForCategory(categoryId: String): List<String> = when (categoryId.lowercase()) {
+        "produce" -> listOf(
+            "https://images.unsplash.com/photo-1540420773420-3366772f4999?w=300&q=80",
+            "https://images.unsplash.com/photo-1518843875459-f738682238a6?w=300&q=80",
+            "https://images.unsplash.com/photo-1597362925123-77861d3fbac7?w=300&q=80",
+            "https://images.unsplash.com/photo-1610832958506-aa56368176cf?w=300&q=80"
+        )
+        "munchies", "snacks" -> listOf(
+            "https://images.unsplash.com/photo-1566478989037-eec170784d0b?w=300&q=80",
+            "https://images.unsplash.com/photo-1599490659213-e2b9527bd087?w=300&q=80",
+            "https://images.unsplash.com/photo-1582293041079-7814c2f12063?w=300&q=80",
+            "https://images.unsplash.com/photo-1621996346565-e3d5d628169e?w=300&q=80"
+        )
+        "dairy" -> listOf(
+            "https://images.unsplash.com/photo-1550583724-b2692b85b150?w=300&q=80",
+            "https://images.unsplash.com/photo-1582722872445-44dc5f7e3c8f?w=300&q=80",
+            "https://images.unsplash.com/photo-1589301760014-d929f3979dbc?w=300&q=80",
+            "https://images.unsplash.com/photo-1559598467-f8b76c8155d0?w=300&q=80"
+        )
+        "staples", "pantry" -> listOf(
+            "https://images.unsplash.com/photo-1586201375761-83865001e31c?w=300&q=80",
+            "https://images.unsplash.com/photo-1574316071802-0d684efa7cd5?w=300&q=80",
+            "https://images.unsplash.com/photo-1596797038530-2c107229654b?w=300&q=80",
+            "https://images.unsplash.com/photo-1514733670139-4d87a1941d55?w=300&q=80"
+        )
+        "instant" -> listOf(
+            "https://images.unsplash.com/photo-1612927601601-6638404737ce?w=300&q=80",
+            "https://images.unsplash.com/photo-1569718212165-3a8278d5f624?w=300&q=80",
+            "https://images.unsplash.com/photo-1552611052-33e04de081de?w=300&q=80",
+            "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=300&q=80"
+        )
+        "beverages", "drinks" -> listOf(
+            "https://images.unsplash.com/photo-1534353473418-4cfa6c56fd38?w=300&q=80",
+            "https://images.unsplash.com/photo-1622483767028-3f66f32aef97?w=300&q=80",
+            "https://images.unsplash.com/photo-1551024709-8f23befc6f87?w=300&q=80",
+            "https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?w=300&q=80"
+        )
+        else -> listOf(
+            "https://images.unsplash.com/photo-1542838132-92c53300491e?w=300&q=80",
+            "https://images.unsplash.com/photo-1509440159596-0249088772ff?w=300&q=80",
+            "https://images.unsplash.com/photo-1585421514738-01798e348b17?w=300&q=80",
+            "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=300&q=80"
+        )
+    }
 }

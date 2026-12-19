@@ -56,8 +56,8 @@ fun ExploreScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(Color(0xFFF9FBFF))
-            .padding(horizontal = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
+            .padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
         contentPadding = PaddingValues(top = 16.dp, bottom = 100.dp)
     ) {
         // 1. LOCATION BAR & AI CONCIERGE CHIP
@@ -176,15 +176,15 @@ fun ExploreScreen(
             Column {
                 Text(
                     text = "Explore Services",
-                    fontSize = 24.sp,
+                    fontSize = 22.sp,
                     fontWeight = FontWeight.Bold,
                     color = EvrryDarkCharcoal
                 )
                 Text(
-                    text = "Rides · Food · Groceries — and more coming soon across Nepal.",
+                    text = "Everything you need across Nepal",
                     fontSize = 12.sp,
                     color = EvrryMutedText,
-                    modifier = Modifier.padding(top = 2.dp)
+                    modifier = Modifier.padding(top = 1.dp)
                 )
             }
         }
@@ -249,140 +249,31 @@ fun ExploreScreen(
             Spacer(modifier = Modifier.height(4.dp))
         }
 
-        // 5. VERTICAL 1: CITY RIDES (Car Icon, Blue/Indigo Gradient)
-        item {
-            Surface(
-                onClick = onNavigateToRides,
-                shape = RoundedCornerShape(20.dp),
-                color = Color.White,
-                shadowElevation = 2.dp,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .border(1.dp, Color(0xFFBFDBFE), RoundedCornerShape(20.dp))
-            ) {
-                Row(
-                    modifier = Modifier.padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(50.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(
-                                    Brush.linearGradient(
-                                        listOf(Color(0xFF2563EB), Color(0xFF4338CA))
-                                    )
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.DirectionsCar,
-                                contentDescription = "Rides",
-                                tint = Color.White,
-                                modifier = Modifier.size(26.dp)
-                            )
-                        }
-
-                        Column {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Text(
-                                    text = "City Rides",
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = EvrryDarkCharcoal
-                                )
-                                Surface(
-                                    color = Color(0xFFEFF6FF),
-                                    shape = RoundedCornerShape(6.dp)
-                                ) {
-                                    Text(
-                                        text = "EV & Moto",
-                                        fontSize = 9.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color(0xFF1D4ED8),
-                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
-                                    )
-                                }
-                            }
-                            Text(
-                                text = "Bike, Auto & Cab across Kathmandu",
-                                fontSize = 11.sp,
-                                color = EvrryMutedText,
-                                modifier = Modifier.padding(top = 1.dp)
-                            )
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                modifier = Modifier.padding(top = 3.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.FlashOn,
-                                    contentDescription = "ETA",
-                                    tint = Color(0xFFF59E0B),
-                                    modifier = Modifier.size(13.dp)
-                                )
-                                Text(
-                                    text = "3-5 min pickup",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = Color(0xFF475569)
-                                )
-                            }
-                        }
-                    }
-
-                    Surface(
-                        shape = CircleShape,
-                        color = Color(0xFFF8FAFC),
-                        modifier = Modifier.size(32.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Default.ChevronRight,
-                                contentDescription = "Open",
-                                tint = EvrryMutedText,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        // 6. VERTICAL 2: FOOD DELIVERY (Restaurant Icon, Orange/Amber Gradient)
+        // VERTICAL 1: FOOD DELIVERY (Restaurant Icon, Orange/Amber Gradient)
         item {
             Surface(
                 onClick = onNavigateToFood,
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(18.dp),
                 color = Color.White,
-                shadowElevation = 2.dp,
+                shadowElevation = 1.dp,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .border(1.dp, Color(0xFFFED7AA), RoundedCornerShape(20.dp))
+                    .border(1.dp, Color(0xFFFED7AA), RoundedCornerShape(18.dp))
             ) {
                 Row(
-                    modifier = Modifier.padding(16.dp),
+                    modifier = Modifier.padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier.weight(1f)
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(50.dp)
-                                .clip(RoundedCornerShape(14.dp))
+                                .size(46.dp)
+                                .clip(RoundedCornerShape(12.dp))
                                 .background(
                                     Brush.linearGradient(
                                         listOf(Color(0xFFF97316), Color(0xFFD97706))
@@ -394,7 +285,7 @@ fun ExploreScreen(
                                 imageVector = Icons.Default.Restaurant,
                                 contentDescription = "Food Delivery",
                                 tint = Color.White,
-                                modifier = Modifier.size(26.dp)
+                                modifier = Modifier.size(24.dp)
                             )
                         }
 
@@ -414,7 +305,7 @@ fun ExploreScreen(
                                     shape = RoundedCornerShape(6.dp)
                                 ) {
                                     Text(
-                                        text = "Popular",
+                                        text = "Top Kitchens",
                                         fontSize = 9.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = Color(0xFFC2410C),
@@ -423,7 +314,7 @@ fun ExploreScreen(
                                 }
                             }
                             Text(
-                                text = "Local kitchens, momo joints & restaurants",
+                                text = "Fresh momo, thali & restaurant meals",
                                 fontSize = 11.sp,
                                 color = EvrryMutedText,
                                 modifier = Modifier.padding(top = 1.dp)
@@ -431,13 +322,13 @@ fun ExploreScreen(
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                modifier = Modifier.padding(top = 3.dp)
+                                modifier = Modifier.padding(top = 2.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.FlashOn,
                                     contentDescription = "ETA",
                                     tint = Color(0xFFF59E0B),
-                                    modifier = Modifier.size(13.dp)
+                                    modifier = Modifier.size(12.dp)
                                 )
                                 Text(
                                     text = "20-30 min",
@@ -452,14 +343,14 @@ fun ExploreScreen(
                     Surface(
                         shape = CircleShape,
                         color = Color(0xFFF8FAFC),
-                        modifier = Modifier.size(32.dp)
+                        modifier = Modifier.size(30.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Default.ChevronRight,
                                 contentDescription = "Open",
                                 tint = EvrryMutedText,
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(16.dp)
                             )
                         }
                     }
@@ -471,27 +362,27 @@ fun ExploreScreen(
         item {
             Surface(
                 onClick = onNavigateToGrocery,
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(18.dp),
                 color = Color.White,
-                shadowElevation = 2.dp,
+                shadowElevation = 1.dp,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .border(1.dp, Color(0xFFA7F3D0), RoundedCornerShape(20.dp))
+                    .border(1.dp, Color(0xFFA7F3D0), RoundedCornerShape(18.dp))
             ) {
                 Row(
-                    modifier = Modifier.padding(16.dp),
+                    modifier = Modifier.padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier.weight(1f)
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(50.dp)
-                                .clip(RoundedCornerShape(14.dp))
+                                .size(46.dp)
+                                .clip(RoundedCornerShape(12.dp))
                                 .background(
                                     Brush.linearGradient(
                                         listOf(Color(0xFF059669), Color(0xFF0D9488))
@@ -503,7 +394,7 @@ fun ExploreScreen(
                                 imageVector = Icons.Default.ShoppingCart,
                                 contentDescription = "Grocery",
                                 tint = Color.White,
-                                modifier = Modifier.size(26.dp)
+                                modifier = Modifier.size(24.dp)
                             )
                         }
 
@@ -523,7 +414,7 @@ fun ExploreScreen(
                                     shape = RoundedCornerShape(6.dp)
                                 ) {
                                     Text(
-                                        text = "Fastest",
+                                        text = "Express Mart",
                                         fontSize = 9.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = Color(0xFF047857),
@@ -532,7 +423,7 @@ fun ExploreScreen(
                                 }
                             }
                             Text(
-                                text = "Daily essentials & farm-fresh produce",
+                                text = "Daily essentials & fresh produce",
                                 fontSize = 11.sp,
                                 color = EvrryMutedText,
                                 modifier = Modifier.padding(top = 1.dp)
@@ -540,13 +431,13 @@ fun ExploreScreen(
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                modifier = Modifier.padding(top = 3.dp)
+                                modifier = Modifier.padding(top = 2.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.FlashOn,
                                     contentDescription = "ETA",
                                     tint = Color(0xFFF59E0B),
-                                    modifier = Modifier.size(13.dp)
+                                    modifier = Modifier.size(12.dp)
                                 )
                                 Text(
                                     text = "10-15 min dispatch",
@@ -561,14 +452,14 @@ fun ExploreScreen(
                     Surface(
                         shape = CircleShape,
                         color = Color(0xFFF8FAFC),
-                        modifier = Modifier.size(32.dp)
+                        modifier = Modifier.size(30.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Default.ChevronRight,
                                 contentDescription = "Open",
                                 tint = EvrryMutedText,
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(16.dp)
                             )
                         }
                     }

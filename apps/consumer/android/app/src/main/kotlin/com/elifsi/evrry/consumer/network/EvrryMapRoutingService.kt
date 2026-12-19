@@ -1,5 +1,6 @@
 package com.elifsi.evrry.consumer.network
 
+import com.elifsi.evrry.consumer.BuildConfig
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.functions.functions
 import kotlinx.serialization.Serializable
@@ -79,7 +80,8 @@ class EvrryMapRoutingService @Inject constructor(
     private val supabaseClient: SupabaseClient = io.github.jan.supabase.DefaultSupabaseClient()
 ) {
     /**
-     * Calculates the turn-by-turn driving route and encoded polyline between two locations.
+     * Calculates the turn-by-turn driving route and encoded polyline between two locations
+     * using Baato.io Routing API (with Supabase Edge Function fallback).
      */
     suspend fun getRoute(
         originLat: Double,
@@ -89,6 +91,40 @@ class EvrryMapRoutingService @Inject constructor(
         waypoints: List<LatLngDto> = emptyList(),
         mode: String = "driving"
     ): Result<RouteResponsePayload> = runCatching {
+        // 1. Attempt live Baato.io Routing for Nepal
+        val baatoMode = if (mode.contains("bike", ignoreCase = true) || mode.contains("moto", ignoreCase = true)) "bike" else "car"
+        if (BAATO_ACCESS_TOKEN.isNotBlank()) try {
+            val url = java.net.URL("$BAATO_API_BASE/directions?key=$BAATO_ACCESS_TOKEN&points[]=$originLat,$originLng&points[]=$destLat,$destLng&mode=$baatoMode")
+            val conn = url.openConnection() as java.net.HttpURLConnection
+            conn.connectTimeout = 3000
+            conn.readTimeout = 4000
+            if (conn.responseCode in 200..299) {
+                val body = conn.inputStream.bufferedReader().use { it.readText() }
+                val root = org.json.JSONObject(body)
+                val data = root.optJSONArray("data")
+                if (data != null && data.length() > 0) {
+                    val first = data.getJSONObject(0)
+                    val polyline = first.optString("encodedPolyline", "")
+                    val distanceMeters = first.optDouble("distanceInMeters", 0.0).toLong()
+                    val timeMs = first.optLong("timeInMs", 0L)
+                    val durationSec = timeMs / 1000L
+                    val durationMin = maxOf(1, (durationSec / 60).toInt())
+                    if (polyline.isNotBlank()) {
+                        return@runCatching RouteResponsePayload(
+                            ok = true,
+                            provider = "baato.io",
+                            distance_meters = distanceMeters,
+                            duration_seconds = durationSec,
+                            duration_minutes = durationMin,
+                            polyline = polyline,
+                            steps = emptyList()
+                        )
+                    }
+                }
+            }
+        } catch (_: Exception) {}
+
+        // 2. Fallback to Supabase Edge Function proxy
         val payload = RouteRequestPayload(
             action = "route",
             origin = LatLngDto(originLat, originLng),
@@ -111,8 +147,11 @@ class EvrryMapRoutingService @Inject constructor(
     }
 
     companion object {
+        val BAATO_ACCESS_TOKEN: String get() = BuildConfig.BAATO_ACCESS_TOKEN
+        const val BAATO_API_BASE = "https://api.baato.io/api/v1"
+
         /**
-         * Decodes a Google/OSRM encoded polyline string into a list of latitude/longitude pairs
+         * Decodes a Google/OSRM/Baato encoded polyline string into a list of latitude/longitude pairs
          * for rendering in Google Maps Compose (Polyline).
          */
         fun decodePolyline(encoded: String): List<Pair<Double, Double>> {

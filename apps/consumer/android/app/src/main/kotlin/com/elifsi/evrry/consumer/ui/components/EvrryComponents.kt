@@ -305,8 +305,8 @@ fun EvrryBottomBar(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // 1. AI Tab
-                val isAiSelected = currentRoute == "home"
+                // 1. Home Tab (Grab Style)
+                val isHomeSelected = currentRoute == "home"
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
@@ -315,17 +315,17 @@ fun EvrryBottomBar(
                         .padding(vertical = 4.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Default.AutoAwesome,
-                        contentDescription = "AI",
-                        tint = if (isAiSelected) EvrryPrimaryBlue else EvrryMutedText,
+                        imageVector = Icons.Default.Home,
+                        contentDescription = "Home",
+                        tint = if (isHomeSelected) EvrryPrimaryBlue else EvrryMutedText,
                         modifier = Modifier.size(22.dp)
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "AI",
+                        text = "Home",
                         fontSize = 10.sp,
-                        fontWeight = if (isAiSelected) FontWeight.Bold else FontWeight.Medium,
-                        color = if (isAiSelected) EvrryPrimaryBlue else EvrryMutedText
+                        fontWeight = if (isHomeSelected) FontWeight.Bold else FontWeight.Medium,
+                        color = if (isHomeSelected) EvrryPrimaryBlue else EvrryMutedText
                     )
                 }
 

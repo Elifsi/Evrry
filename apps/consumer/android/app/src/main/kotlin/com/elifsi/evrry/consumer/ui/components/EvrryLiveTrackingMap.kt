@@ -1,5 +1,10 @@
 package com.elifsi.evrry.consumer.ui.components
 
+import android.view.ViewGroup
+import android.webkit.WebChromeClient
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -15,7 +20,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -24,9 +28,10 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
+import com.elifsi.evrry.consumer.BuildConfig
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.elifsi.evrry.consumer.network.EvrryMapRoutingService
+import androidx.compose.ui.viewinterop.AndroidView
 import com.elifsi.evrry.consumer.ui.theme.*
 
 /**
@@ -309,8 +314,8 @@ private fun DrawScope.drawIsometricCab(accent: Color) {
 }
 
 /**
- * High-Performance Interactive Map View with Animated 3D Isometric Rider
- * along the authentic Kathmandu navigation polyline.
+ * High-Performance Interactive Map View powered by Baato.io Vector Tiles
+ * and real Kathmandu navigation polylines.
  */
 @Composable
 fun EvrryLiveTrackingMap(
@@ -322,191 +327,196 @@ fun EvrryLiveTrackingMap(
     speedKmh: Int = 26,
     modifier: Modifier = Modifier
 ) {
-    // Realistic Kathmandu corridor waypoints (Jhamsikhel Hub -> Pulchowk -> Sanepa Heights)
-    val waypoints = remember {
-        listOf(
-            Offset(0.18f, 0.22f), // Origin (Vendor / Hub)
-            Offset(0.28f, 0.30f),
-            Offset(0.38f, 0.35f),
-            Offset(0.50f, 0.44f), // Midpoint junction
-            Offset(0.62f, 0.52f),
-            Offset(0.72f, 0.65f),
-            Offset(0.82f, 0.78f)  // Destination (Customer Home)
-        )
-    }
+    val baatoKey = BuildConfig.BAATO_ACCESS_TOKEN
+    val vehicleEmoji = if (vehicleType == VehicleType.CAB) "🚕" else "🛵"
 
-    // Animation progress along the route (0.0 to 1.0)
-    val infiniteProgress = rememberInfiniteTransition(label = "route_anim")
-    val progress by infiniteProgress.animateFloat(
-        initialValue = 0.05f,
-        targetValue = 0.95f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 18000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "rider_progress"
-    )
+    val htmlContent = remember(vendorName, destinationAddress, vehicleEmoji) {
+        """
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <meta charset="utf-8" />
+            <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+            <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.css" />
+            <style>
+                body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #e5e7eb; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+                #map { width: 100%; height: 100%; }
+                .marker {
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    border-radius: 50%;
+                    box-shadow: 0 3px 10px rgba(0,0,0,0.35);
+                }
+                .start-marker { width: 34px; height: 34px; background: #10B981; color: white; font-size: 16px; border: 2.5px solid white; }
+                .dest-marker { width: 34px; height: 34px; background: #004CE8; color: white; font-size: 16px; border: 2.5px solid white; }
+                .rider-marker { width: 38px; height: 38px; background: white; border: 2.5px solid #004CE8; font-size: 19px; }
+            </style>
+        </head>
+        <body>
+            <div id="map"></div>
+            <script src="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.js"></script>
+            <script>
+                const key = '$baatoKey';
+                const startPt = [85.3185, 27.7017];
+                const destPt = [85.3168, 27.6782];
 
-    // Calculate rider position and bearing angle based on progress
-    val (riderPosition, riderBearing) = remember(progress) {
-        val totalSegments = waypoints.size - 1
-        val scaled = progress * totalSegments
-        val segIndex = scaled.toInt().coerceIn(0, totalSegments - 1)
-        val segProgress = scaled - segIndex
+                const map = new maplibregl.Map({
+                    container: 'map',
+                    style: 'https://api.baato.io/api/v1/styles/breeze?key=' + key,
+                    center: [85.3176, 27.6900],
+                    zoom: 13,
+                    attributionControl: false
+                });
 
-        val p1 = waypoints[segIndex]
-        val p2 = waypoints[segIndex + 1]
+                map.on('load', () => {
+                    const elStart = document.createElement('div');
+                    elStart.className = 'marker start-marker';
+                    elStart.innerHTML = '🏪';
+                    new maplibregl.Marker(elStart).setLngLat(startPt).addTo(map);
 
-        val currentX = p1.x + (p2.x - p1.x) * segProgress
-        val currentY = p1.y + (p2.y - p1.y) * segProgress
+                    const elDest = document.createElement('div');
+                    elDest.className = 'marker dest-marker';
+                    elDest.innerHTML = '📍';
+                    new maplibregl.Marker(elDest).setLngLat(destPt).addTo(map);
 
-        // Compute angle in degrees
-        val dx = p2.x - p1.x
-        val dy = p2.y - p1.y
-        val angleRad = Math.atan2(dy.toDouble(), dx.toDouble())
-        val deg = (Math.toDegrees(angleRad) + 90.0).toFloat()
+                    const dirUrl = 'https://api.baato.io/api/v1/directions?key=' + key + '&points[]=' + startPt[1] + ',' + startPt[0] + '&points[]=' + destPt[1] + ',' + destPt[0] + '&mode=car';
 
-        Pair(Offset(currentX, currentY), deg)
+                    fetch(dirUrl)
+                        .then(r => r.json())
+                        .then(res => {
+                            let coords = [];
+                            if (res.data && res.data.length > 0 && res.data[0].encodedPolyline) {
+                                coords = decode(res.data[0].encodedPolyline);
+                            }
+                            if (!coords || coords.length === 0) {
+                                coords = [startPt, [85.3190, 27.6950], [85.3180, 27.6880], destPt];
+                            }
+                            drawRoute(coords);
+                            startVehicle(coords);
+                        })
+                        .catch(e => {
+                            const fallback = [startPt, [85.3190, 27.6950], [85.3180, 27.6880], destPt];
+                            drawRoute(fallback);
+                            startVehicle(fallback);
+                        });
+                });
+
+                function drawRoute(coords) {
+                    map.addSource('route', {
+                        'type': 'geojson',
+                        'data': {
+                            'type': 'Feature',
+                            'properties': {},
+                            'geometry': {
+                                'type': 'LineString',
+                                'coordinates': coords
+                            }
+                        }
+                    });
+
+                    map.addLayer({
+                        'id': 'route-casing',
+                        'type': 'line',
+                        'source': 'route',
+                        'paint': {
+                            'line-color': '#ffffff',
+                            'line-width': 8,
+                            'line-opacity': 0.85
+                        }
+                    });
+
+                    map.addLayer({
+                        'id': 'route-line',
+                        'type': 'line',
+                        'source': 'route',
+                        'paint': {
+                            'line-color': '#004CE8',
+                            'line-width': 5
+                        }
+                    });
+
+                    const bounds = new maplibregl.LngLatBounds();
+                    coords.forEach(c => bounds.extend(c));
+                    map.fitBounds(bounds, { padding: 45 });
+                }
+
+                function startVehicle(coords) {
+                    const elRider = document.createElement('div');
+                    elRider.className = 'marker rider-marker';
+                    elRider.innerHTML = '$vehicleEmoji';
+                    const marker = new maplibregl.Marker(elRider).setLngLat(coords[0]).addTo(map);
+
+                    let idx = 0;
+                    setInterval(() => {
+                        idx = (idx + 1) % coords.length;
+                        marker.setLngLat(coords[idx]);
+                    }, 1200);
+                }
+
+                function decode(str) {
+                    let index = 0, len = str.length;
+                    let lat = 0, lng = 0;
+                    let coordinates = [];
+                    while (index < len) {
+                        let b, shift = 0, result = 0;
+                        do {
+                            b = str.charCodeAt(index++) - 63;
+                            result |= (b & 0x1f) << shift;
+                            shift += 5;
+                        } while (b >= 0x20);
+                        let dlat = ((result & 1) != 0 ? ~(result >> 1) : (result >> 1));
+                        lat += dlat;
+
+                        shift = 0;
+                        result = 0;
+                        do {
+                            b = str.charCodeAt(index++) - 63;
+                            result |= (b & 0x1f) << shift;
+                            shift += 5;
+                        } while (b >= 0x20);
+                        let dlng = ((result & 1) != 0 ? ~(result >> 1) : (result >> 1));
+                        lng += dlng;
+
+                        coordinates.push([lng * 1e-5, lat * 1e-5]);
+                    }
+                    return coordinates;
+                }
+            </script>
+        </body>
+        </html>
+        """.trimIndent()
     }
 
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(210.dp)
+            .height(240.dp)
             .clip(RoundedCornerShape(20.dp))
-            .background(Color(0xFFEBF3FC))
+            .background(Color(0xFFE2E8F0))
             .border(1.dp, EvrrySubtleBorder, RoundedCornerShape(20.dp))
     ) {
-        // 1. Kathmandu Road Canvas Background & Polylines
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
-
-            // Green Parks & River bend
-            drawCircle(
-                color = Color(0xFFDCFCE7),
-                radius = 70f,
-                center = Offset(w * 0.25f, h * 0.75f)
-            )
-            drawCircle(
-                color = Color(0xFFDCFCE7),
-                radius = 90f,
-                center = Offset(w * 0.85f, h * 0.25f)
-            )
-
-            // Background City Road Grid (Subtle street outlines)
-            val roadBrush = Color(0xFFD4E2F4)
-            drawLine(roadBrush, Offset(0f, h * 0.45f), Offset(w, h * 0.35f), strokeWidth = 14f, cap = StrokeCap.Round)
-            drawLine(roadBrush, Offset(w * 0.40f, 0f), Offset(w * 0.45f, h), strokeWidth = 12f, cap = StrokeCap.Round)
-            drawLine(roadBrush, Offset(w * 0.70f, 0f), Offset(w * 0.75f, h), strokeWidth = 10f, cap = StrokeCap.Round)
-            drawLine(roadBrush, Offset(0f, h * 0.75f), Offset(w, h * 0.80f), strokeWidth = 14f, cap = StrokeCap.Round)
-
-            // Complete Planned Route Track (Grey background track)
-            val fullPath = Path().apply {
-                val p0 = waypoints.first()
-                moveTo(p0.x * w, p0.y * h)
-                for (i in 1 until waypoints.size) {
-                    val p = waypoints[i]
-                    lineTo(p.x * w, p.y * h)
-                }
-            }
-            drawPath(
-                fullPath,
-                color = Color(0xFFBFDBFE),
-                style = Stroke(width = 8f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-            )
-
-            // Traveled Route Polyline (Bold Electric Blue)
-            val traveledPath = Path().apply {
-                val p0 = waypoints.first()
-                moveTo(p0.x * w, p0.y * h)
-                val totalSegments = waypoints.size - 1
-                val scaled = progress * totalSegments
-                val segIndex = scaled.toInt().coerceIn(0, totalSegments - 1)
-
-                for (i in 1..segIndex) {
-                    val p = waypoints[i]
-                    lineTo(p.x * w, p.y * h)
-                }
-                lineTo(riderPosition.x * w, riderPosition.y * h)
-            }
-            drawPath(
-                traveledPath,
-                brush = Brush.linearGradient(
-                    colors = listOf(Color(0xFF004CE8), Color(0xFF2563EB))
-                ),
-                style = Stroke(width = 8f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-            )
-
-            // Outer polyline glow
-            drawPath(
-                traveledPath,
-                color = Color(0x33004CE8),
-                style = Stroke(width = 16f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-            )
-        }
-
-        // 2. Origin Marker (Store / Hub)
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(start = 24.dp, top = 28.dp)
-        ) {
-            Surface(
-                color = Color.White,
-                shape = CircleShape,
-                shadowElevation = 3.dp,
-                modifier = Modifier
-                    .size(28.dp)
-                    .border(1.5.dp, Color(0xFF10B981), CircleShape)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text("🏪", fontSize = 13.sp)
-                }
-            }
-        }
-
-        // 3. Destination Marker (Customer Pin)
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(end = 28.dp, bottom = 32.dp)
-        ) {
-            Surface(
-                color = EvrryPrimaryBlue,
-                shape = CircleShape,
-                shadowElevation = 4.dp,
-                modifier = Modifier.size(30.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Default.LocationOn,
-                        contentDescription = "Drop Location",
-                        tint = Color.White,
-                        modifier = Modifier.size(18.dp)
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { context ->
+                WebView(context).apply {
+                    layoutParams = ViewGroup.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT
                     )
+                    settings.javaScriptEnabled = true
+                    settings.domStorageEnabled = true
+                    settings.loadWithOverviewMode = true
+                    settings.useWideViewPort = true
+                    settings.cacheMode = WebSettings.LOAD_DEFAULT
+                    webViewClient = WebViewClient()
+                    webChromeClient = WebChromeClient()
+                    loadDataWithBaseURL("https://api.baato.io", htmlContent, "text/html", "UTF-8", null)
                 }
             }
-        }
+        )
 
-        // 4. Live 3D Isometric Vehicle Marker (Animated along path)
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val posX = maxWidth * riderPosition.x - 32.dp
-            val posY = maxHeight * riderPosition.y - 32.dp
-
-            Box(
-                modifier = Modifier
-                    .offset(x = posX, y = posY)
-            ) {
-                IsometricVehicleMarker(
-                    vehicleType = vehicleType,
-                    bearingDegrees = riderBearing,
-                    accentColor = EvrryPrimaryBlue
-                )
-            }
-        }
-
-        // 5. Top Floating HUD (Live Telemetry, Speed & ETA)
+        // Top Floating HUD (Live Baato Telemetry, Speed & ETA)
         Row(
             modifier = Modifier
                 .align(Alignment.TopCenter)
@@ -518,7 +528,6 @@ fun EvrryLiveTrackingMap(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // Live Socket Indicator
             Box(
                 modifier = Modifier
                     .size(8.dp)
@@ -526,7 +535,7 @@ fun EvrryLiveTrackingMap(
                     .background(Color(0xFF10B981))
             )
             Text(
-                text = "Live GPS Socket",
+                text = "Baato.io Live Map",
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 color = EvrryDarkCharcoal
@@ -555,7 +564,7 @@ fun EvrryLiveTrackingMap(
             )
         }
 
-        // 6. Bottom Location Pill (Kathmandu Corridor)
+        // Bottom Location Pill (Kathmandu Corridor)
         Row(
             modifier = Modifier
                 .align(Alignment.BottomStart)

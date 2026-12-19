@@ -1,5 +1,9 @@
 package com.elifsi.evrry.consumer.ui.chat
 
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -28,12 +32,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.core.content.ContextCompat
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.elifsi.evrry.consumer.model.*
 import com.elifsi.evrry.consumer.ui.theme.*
 import com.elifsi.evrry.consumer.ui.components.EvrryLiveTrackingMap
 import com.elifsi.evrry.consumer.ui.components.VehicleType
+import com.elifsi.evrry.consumer.viewmodel.CallViewModel
 import com.elifsi.evrry.consumer.viewmodel.ChatViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -53,6 +59,7 @@ import java.util.*
 fun ChatRoomScreen(
     chat: SocialChat,
     chatViewModel: ChatViewModel,
+    callViewModel: CallViewModel? = null,
     onBack: () -> Unit,
     onAudioCallClick: () -> Unit = {},
     onVideoCallClick: () -> Unit = {},
@@ -77,7 +84,16 @@ fun ChatRoomScreen(
     var selectedMessageForAction by remember { mutableStateOf<SocialMessage?>(null) }
     var viewingImageUrl by remember { mutableStateOf<String?>(null) }
     var viewingSnap by remember { mutableStateOf<SocialMessage?>(null) }
+    val context = LocalContext.current
     val listState = rememberLazyListState()
+
+    val recordAudioLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { isGranted ->
+        if (isGranted) {
+            chatViewModel.sendVoiceNote(chat.id, 14)
+        }
+    }
 
     // Sync wallpaper from ViewModel (restored across sessions)
     LaunchedEffect(chat.id, wallpaperByChat) {
@@ -434,7 +450,15 @@ fun ChatRoomScreen(
                     emojiStickerActive = showEmojiStickerSheet,
                     wallpaperActive = showWallpaperSheet,
                     onRecordVoice = {
-                        chatViewModel.sendVoiceNote(chat.id, 14)
+                        val hasAudio = ContextCompat.checkSelfPermission(
+                            context,
+                            Manifest.permission.RECORD_AUDIO
+                        ) == PackageManager.PERMISSION_GRANTED
+                        if (hasAudio) {
+                            chatViewModel.sendVoiceNote(chat.id, 14)
+                        } else {
+                            recordAudioLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                        }
                     },
                     replyingToMessage = replyingToMessage,
                     onCancelReply = { replyingToMessage = null }

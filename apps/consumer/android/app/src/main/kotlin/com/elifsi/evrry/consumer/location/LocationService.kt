@@ -8,6 +8,7 @@ import android.location.Geocoder
 import android.location.Location
 import android.location.LocationManager
 import androidx.core.content.ContextCompat
+import com.elifsi.evrry.consumer.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.Locale
@@ -26,6 +27,10 @@ import javax.inject.Singleton
 class LocationService @Inject constructor() {
 
     companion object {
+        // Baato.io API Token for high-precision Nepal Geocoding & Routing
+        val BAATO_ACCESS_TOKEN: String get() = BuildConfig.BAATO_ACCESS_TOKEN
+        const val BAATO_API_BASE = "https://api.baato.io/api/v1"
+
         // Default Kathmandu Valley Center (Thamel Marg)
         const val DEFAULT_KTM_LAT = 27.7172
         const val DEFAULT_KTM_LNG = 85.3240
@@ -106,10 +111,35 @@ class LocationService @Inject constructor() {
     }
 
     /**
-     * Resolves human-readable street address from coordinates.
+     * Resolves human-readable street address from coordinates using Baato.io Reverse Geocoding.
      */
     suspend fun reverseGeocode(context: Context, lat: Double, lng: Double): String = withContext(Dispatchers.IO) {
-        // Check if close to known hotspot
+        // 1. Attempt live high-accuracy Baato.io Reverse Geocoding for Nepal
+        if (BAATO_ACCESS_TOKEN.isNotBlank()) try {
+            val url = java.net.URL("$BAATO_API_BASE/reverse?key=$BAATO_ACCESS_TOKEN&lat=$lat&lon=$lng")
+            val conn = url.openConnection() as java.net.HttpURLConnection
+            conn.connectTimeout = 3000
+            conn.readTimeout = 4000
+            if (conn.responseCode in 200..299) {
+                val body = conn.inputStream.bufferedReader().use { it.readText() }
+                val root = org.json.JSONObject(body)
+                val data = root.optJSONArray("data")
+                if (data != null && data.length() > 0) {
+                    val first = data.getJSONObject(0)
+                    val name = first.optString("name", "").trim()
+                    val address = first.optString("address", "").trim()
+                    if (name.isNotBlank() && address.isNotBlank() && !address.startsWith(name, ignoreCase = true)) {
+                        return@withContext "$name, $address"
+                    } else if (address.isNotBlank()) {
+                        return@withContext address
+                    } else if (name.isNotBlank()) {
+                        return@withContext name
+                    }
+                }
+            }
+        } catch (_: Exception) {}
+
+        // 2. Check if close to known hotspot
         val nearest = POPULAR_LOCATIONS.minByOrNull {
             val dLat = it.latitude - lat
             val dLng = it.longitude - lng
@@ -125,6 +155,7 @@ class LocationService @Inject constructor() {
             }
         }
 
+        // 3. Android Geocoder Fallback
         try {
             if (Geocoder.isPresent()) {
                 val geocoder = Geocoder(context, Locale.getDefault())
@@ -148,11 +179,50 @@ class LocationService @Inject constructor() {
     }
 
     /**
-     * Searches for places and addresses matching a query.
+     * Searches for places and addresses matching a query using Baato.io Places API.
      */
-    suspend fun searchPlaces(query: String): List<LocationPoint> = withContext(Dispatchers.Default) {
+    suspend fun searchPlaces(query: String): List<LocationPoint> = withContext(Dispatchers.IO) {
         if (query.isBlank()) return@withContext POPULAR_LOCATIONS.take(6)
 
+        // 1. Attempt live Baato.io Nepal Search
+        if (BAATO_ACCESS_TOKEN.isNotBlank()) try {
+            val encodedQ = java.net.URLEncoder.encode(query.trim(), "UTF-8")
+            val url = java.net.URL("$BAATO_API_BASE/search?key=$BAATO_ACCESS_TOKEN&q=$encodedQ")
+            val conn = url.openConnection() as java.net.HttpURLConnection
+            conn.connectTimeout = 3000
+            conn.readTimeout = 4000
+            if (conn.responseCode in 200..299) {
+                val body = conn.inputStream.bufferedReader().use { it.readText() }
+                val root = org.json.JSONObject(body)
+                val data = root.optJSONArray("data")
+                if (data != null && data.length() > 0) {
+                    val results = mutableListOf<LocationPoint>()
+                    for (i in 0 until minOf(data.length(), 10)) {
+                        val item = data.getJSONObject(i)
+                        val name = item.optString("name", "").trim()
+                        val address = item.optString("address", "").trim()
+                        val centroid = item.optJSONObject("centroid")
+                        val lat = centroid?.optDouble("lat", DEFAULT_KTM_LAT) ?: DEFAULT_KTM_LAT
+                        val lon = centroid?.optDouble("lon", DEFAULT_KTM_LNG) ?: DEFAULT_KTM_LNG
+
+                        if (name.isNotBlank()) {
+                            results.add(
+                                LocationPoint(
+                                    label = name,
+                                    address = if (address.isNotBlank()) address else "$name, Nepal",
+                                    latitude = lat,
+                                    longitude = lon,
+                                    isCurrentLocation = false
+                                )
+                            )
+                        }
+                    }
+                    if (results.isNotEmpty()) return@withContext results
+                }
+            }
+        } catch (_: Exception) {}
+
+        // 2. Filter popular Kathmandu hotspots
         val q = query.trim().lowercase(Locale.ROOT)
         val filtered = POPULAR_LOCATIONS.filter {
             it.label.lowercase(Locale.ROOT).contains(q) ||
@@ -161,7 +231,7 @@ class LocationService @Inject constructor() {
 
         if (filtered.isNotEmpty()) return@withContext filtered
 
-        // Dynamic synthetic result based on query in Kathmandu valley
+        // 3. Dynamic synthetic fallback
         listOf(
             LocationPoint(
                 label = query.trim(),

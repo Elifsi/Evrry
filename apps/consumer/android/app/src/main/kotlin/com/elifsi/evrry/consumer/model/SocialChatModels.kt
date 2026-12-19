@@ -197,6 +197,7 @@ data class SocialChat(
     val isGroup: Boolean = false,
     val groupDescription: String? = null,
     val participants: List<GroupParticipant> = emptyList(),
+    val isPinned: Boolean = false,
     val disappearingMessagesTimer: String = "Off",
     val wallpaperUrl: String? = null
 )

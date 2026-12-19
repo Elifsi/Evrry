@@ -66,16 +66,16 @@ fun ConversationListScreen(
         else remember { mutableStateOf(emptyList()) }
     }
 
-    var activeHubTab by remember { mutableIntStateOf(0) } // 0 = Chats, 1 = Calls
+    var isCallsViewActive by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
-    var isSearching by remember { mutableStateOf(false) }
-    var showSelectContactSheet by remember { mutableStateOf(false) }
+    var showSelectContactFullScreen by remember { mutableStateOf(false) }
     var viewingStory by remember { mutableStateOf<StoryStatusItem?>(null) }
 
     val filteredChats = remember(chats, activeFilter, searchQuery) {
         chats.filter { chat ->
             val matchesFilter = when (activeFilter) {
                 "unread" -> chat.unreadCount > 0
+                "favourites" -> chat.isPinned
                 "direct" -> chat.type == "DIRECT" && !chat.isGroup
                 "groups" -> chat.isGroup || chat.type == "GROUP"
                 "orders" -> chat.type in listOf("ORDER_SUPPORT", "RIDE_COORDINATION", "ROOM_ENQUIRY")
@@ -101,12 +101,45 @@ fun ConversationListScreen(
         }
     }
 
+    var showCreateGroupDialog by remember { mutableStateOf(false) }
+    var showNewContactDialog by remember { mutableStateOf(false) }
+
+    if (showSelectContactFullScreen) {
+        SelectContactFullScreen(
+            contacts = phoneContacts,
+            onDismiss = { showSelectContactFullScreen = false },
+            onSelectContact = { contact ->
+                showSelectContactFullScreen = false
+                val chat = chatViewModel.openOrCreateDirectChatWithContact(contact)
+                onChatClick(chat)
+            },
+            onDirectPhoneChat = { phone ->
+                showSelectContactFullScreen = false
+                val chat = chatViewModel.openOrCreateChatByPhoneNumber(phone)
+                onChatClick(chat)
+            },
+            onCreateGroup = {
+                showSelectContactFullScreen = false
+                showCreateGroupDialog = true
+            },
+            onScanQrCode = {
+                showSelectContactFullScreen = false
+                onCameraClick()
+            },
+            onNewContact = {
+                showSelectContactFullScreen = false
+                showNewContactDialog = true
+            }
+        )
+        return
+    }
+
     Scaffold(
         floatingActionButton = {
             FloatingActionButton(
                 onClick = {
-                    if (activeHubTab == 0) {
-                        showSelectContactSheet = true
+                    if (!isCallsViewActive) {
+                        showSelectContactFullScreen = true
                         onNewChatClick()
                     } else {
                         // Start a new call with top partner or dialer
@@ -119,8 +152,8 @@ fun ConversationListScreen(
                 modifier = Modifier.size(56.dp)
             ) {
                 Icon(
-                    imageVector = if (activeHubTab == 0) Icons.Default.Chat else Icons.Default.Call,
-                    contentDescription = if (activeHubTab == 0) "New Conversation" else "Start Call",
+                    imageVector = if (!isCallsViewActive) Icons.Default.Chat else Icons.Default.Call,
+                    contentDescription = if (!isCallsViewActive) "New Conversation" else "Start Call",
                     modifier = Modifier.size(24.dp)
                 )
             }
@@ -132,244 +165,121 @@ fun ConversationListScreen(
                 .background(Color.White)
                 .padding(paddingValues)
         ) {
-            // TOP BAR
+            // WHATSAPP-STYLE PERSISTENT TOP BAR (Camera + Search + Call)
             Surface(
                 color = Color.White,
-                shadowElevation = 2.dp,
+                shadowElevation = 1.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                            .statusBarsPadding()
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        if (!isSearching) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    text = "Evrry",
-                                    fontSize = 22.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = EvrryPrimaryBlue
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = if (activeHubTab == 0) "Chats" else "Calls",
-                                    fontSize = 22.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = EvrryDarkCharcoal
-                                )
-                            }
+                        // Camera Icon (Kept as requested)
+                        IconButton(
+                            onClick = onCameraClick,
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.PhotoCamera,
+                                contentDescription = "Camera",
+                                tint = EvrryDarkCharcoal,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
 
+                        // Persistent Search Bar (Replaces heading & toggle)
+                        Surface(
+                            color = Color(0xFFF1F5F9),
+                            shape = RoundedCornerShape(22.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(44.dp)
+                        ) {
                             Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                IconButton(onClick = onCameraClick) {
-                                    Icon(
-                                        imageVector = Icons.Default.PhotoCamera,
-                                        contentDescription = "Camera",
-                                        tint = EvrryDarkCharcoal
-                                    )
-                                }
-                                IconButton(onClick = { isSearching = true }) {
-                                    Icon(
-                                        imageVector = Icons.Default.Search,
-                                        contentDescription = "Search",
-                                        tint = EvrryDarkCharcoal
-                                    )
-                                }
-                                IconButton(onClick = onProfileClick) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(34.dp)
-                                            .clip(CircleShape)
-                                            .background(EvrrySubtleSurface)
-                                            .border(1.dp, EvrrySubtleBorder, CircleShape),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Person,
-                                            contentDescription = "Profile",
-                                            tint = EvrryPrimaryBlue,
-                                            modifier = Modifier.size(20.dp)
+                                Icon(
+                                    imageVector = Icons.Default.Search,
+                                    contentDescription = "Search",
+                                    tint = EvrryMutedText,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Box(modifier = Modifier.weight(1f)) {
+                                    if (searchQuery.isEmpty()) {
+                                        Text(
+                                            text = if (isCallsViewActive) "Search call logs..." else "Search chats, riders, stores...",
+                                            fontSize = 13.sp,
+                                            color = EvrryMutedText
                                         )
                                     }
-                                }
-                            }
-                        } else {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                IconButton(onClick = {
-                                    isSearching = false
-                                    searchQuery = ""
-                                }) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                        contentDescription = "Close Search",
-                                        tint = EvrryDarkCharcoal
+                                    androidx.compose.foundation.text.BasicTextField(
+                                        value = searchQuery,
+                                        onValueChange = { searchQuery = it },
+                                        textStyle = androidx.compose.ui.text.TextStyle(
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = EvrryDarkCharcoal
+                                        ),
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth()
                                     )
                                 }
-                                OutlinedTextField(
-                                    value = searchQuery,
-                                    onValueChange = { searchQuery = it },
-                                    placeholder = {
-                                        Text(
-                                            if (activeHubTab == 0) "Search chats, riders, stores..."
-                                            else "Search call history & contacts...",
-                                            fontSize = 14.sp
-                                        )
-                                    },
-                                    singleLine = true,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(50.dp),
-                                    shape = RoundedCornerShape(25.dp),
-                                    colors = OutlinedTextFieldDefaults.colors(
-                                        unfocusedBorderColor = Color.Transparent,
-                                        focusedBorderColor = EvrryPrimaryBlue
-                                    )
-                                )
                                 if (searchQuery.isNotEmpty()) {
-                                    IconButton(onClick = { searchQuery = "" }) {
-                                        Icon(Icons.Default.Close, contentDescription = "Clear")
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // MINIMAL CLUTTER-FREE SEGMENTED PILL: CHATS vs CALLS
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 4.dp)
-                            .background(Color(0xFFF1F5F9), RoundedCornerShape(12.dp))
-                            .padding(3.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Surface(
-                            onClick = { activeHubTab = 0 },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (activeHubTab == 0) Color.White else Color.Transparent,
-                            shadowElevation = if (activeHubTab == 0) 1.dp else 0.dp
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(vertical = 7.dp),
-                                horizontalArrangement = Arrangement.Center,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Chat,
-                                    contentDescription = null,
-                                    tint = if (activeHubTab == 0) EvrryPrimaryBlue else Color(0xFF64748B),
-                                    modifier = Modifier.size(15.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = "Chats",
-                                    fontSize = 13.sp,
-                                    fontWeight = if (activeHubTab == 0) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (activeHubTab == 0) EvrryDarkCharcoal else Color(0xFF64748B)
-                                )
-                                val unreadSum = chats.sumOf { it.unreadCount }
-                                if (unreadSum > 0) {
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Box(
+                                    Icon(
+                                        imageVector = Icons.Default.Clear,
+                                        contentDescription = "Clear",
+                                        tint = EvrryMutedText,
                                         modifier = Modifier
-                                            .size(18.dp)
-                                            .background(Color(0xFF10B981), CircleShape),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = "$unreadSum",
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color.White
-                                        )
-                                    }
+                                            .size(16.dp)
+                                            .clickable { searchQuery = "" }
+                                    )
                                 }
                             }
                         }
 
-                        Surface(
-                            onClick = { activeHubTab = 1 },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (activeHubTab == 1) Color.White else Color.Transparent,
-                            shadowElevation = if (activeHubTab == 1) 1.dp else 0.dp
+                        // Call Icon to access calls (Replaces search icon)
+                        IconButton(
+                            onClick = { isCallsViewActive = !isCallsViewActive },
+                            modifier = Modifier.size(40.dp)
                         ) {
-                            Row(
-                                modifier = Modifier.padding(vertical = 7.dp),
-                                horizontalArrangement = Arrangement.Center,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
+                            Box(contentAlignment = Alignment.Center) {
                                 Icon(
-                                    imageVector = Icons.Default.Call,
-                                    contentDescription = null,
-                                    tint = if (activeHubTab == 1) EvrryPrimaryBlue else Color(0xFF64748B),
-                                    modifier = Modifier.size(15.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = "Calls",
-                                    fontSize = 13.sp,
-                                    fontWeight = if (activeHubTab == 1) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (activeHubTab == 1) EvrryDarkCharcoal else Color(0xFF64748B)
+                                    imageVector = if (isCallsViewActive) Icons.Default.Chat else Icons.Default.Call,
+                                    contentDescription = if (isCallsViewActive) "Chats" else "Calls",
+                                    tint = if (isCallsViewActive) EvrryPrimaryBlue else EvrryDarkCharcoal,
+                                    modifier = Modifier.size(22.dp)
                                 )
                                 val missedCount = callLogs.count { it.direction == CallDirection.MISSED }
-                                if (missedCount > 0) {
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Box(
+                                if (!isCallsViewActive && missedCount > 0) {
+                                    Surface(
+                                        color = Color(0xFFEF4444),
+                                        shape = CircleShape,
                                         modifier = Modifier
-                                            .size(18.dp)
-                                            .background(Color(0xFFEF4444), CircleShape),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = "$missedCount",
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color.White
-                                        )
-                                    }
+                                            .align(Alignment.TopEnd)
+                                            .size(9.dp)
+                                    ) {}
                                 }
                             }
                         }
                     }
 
-                    if (activeHubTab == 0) {
-                        // STORIES / STATUS ROW (WhatsApp Status 24-hr circles)
-                        StoriesStatusRow(
-                            stories = stories,
-                            onStoryClick = { story ->
-                                if (story.id == "story-self") {
-                                    if (story.hasUnseenStory && !story.mediaUrl.isNullOrBlank()) {
-                                        viewingStory = story
-                                    } else {
-                                        onAddStoryClick()
-                                    }
-                                } else {
-                                    chatViewModel.markStorySeen(story.id)
-                                    viewingStory = story
-                                }
-                            },
-                            onAddStoryClick = onAddStoryClick
-                        )
-
-                        Spacer(modifier = Modifier.height(4.dp))
-
-                        // FILTER CHIPS ROW (All, Unread, Direct, Orders & Rides)
+                    // FILTER CHIPS ROW (WhatsApp style: All, Unread, Favourites, Groups)
+                    if (!isCallsViewActive) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .horizontalScroll(rememberScrollState())
-                                .padding(horizontal = 16.dp, vertical = 6.dp),
+                                .padding(horizontal = 14.dp, vertical = 6.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             FilterChipItem(
@@ -385,22 +295,16 @@ fun ConversationListScreen(
                                 onClick = { chatViewModel.setFilter("unread") }
                             )
                             FilterChipItem(
-                                label = "Direct (Friends)",
-                                count = chats.count { it.type == "DIRECT" && !it.isGroup },
-                                isSelected = activeFilter == "direct",
-                                onClick = { chatViewModel.setFilter("direct") }
+                                label = "Favourites",
+                                count = chats.count { it.isPinned },
+                                isSelected = activeFilter == "favourites",
+                                onClick = { chatViewModel.setFilter("favourites") }
                             )
                             FilterChipItem(
                                 label = "Groups",
                                 count = chats.count { it.isGroup || it.type == "GROUP" },
                                 isSelected = activeFilter == "groups",
                                 onClick = { chatViewModel.setFilter("groups") }
-                            )
-                            FilterChipItem(
-                                label = "Orders & Rides",
-                                count = chats.count { it.type != "DIRECT" && !it.isGroup },
-                                isSelected = activeFilter == "orders",
-                                onClick = { chatViewModel.setFilter("orders") }
                             )
                         }
                     }
@@ -410,7 +314,7 @@ fun ConversationListScreen(
             }
 
             // BODY VIEW: CHATS OR CALLS
-            if (activeHubTab == 0) {
+            if (!isCallsViewActive) {
                 // CHAT LIST
                 if (filteredChats.isEmpty()) {
                     Box(
@@ -484,7 +388,7 @@ fun ConversationListScreen(
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "WebRTC voice and video calls with partners and friends appear here",
+                                text = "Voice and video calls appear here",
                                 fontSize = 13.sp,
                                 color = EvrryMutedText
                             )
@@ -522,39 +426,6 @@ fun ConversationListScreen(
                 }
             }
         }
-    }
-
-    var showCreateGroupDialog by remember { mutableStateOf(false) }
-
-    var showNewContactDialog by remember { mutableStateOf(false) }
-
-    if (showSelectContactSheet) {
-        SelectContactBottomSheet(
-            contacts = phoneContacts,
-            onDismiss = { showSelectContactSheet = false },
-            onSelectContact = { contact ->
-                showSelectContactSheet = false
-                val chat = chatViewModel.openOrCreateDirectChatWithContact(contact)
-                onChatClick(chat)
-            },
-            onDirectPhoneChat = { phone ->
-                showSelectContactSheet = false
-                val chat = chatViewModel.openOrCreateChatByPhoneNumber(phone)
-                onChatClick(chat)
-            },
-            onCreateGroup = {
-                showSelectContactSheet = false
-                showCreateGroupDialog = true
-            },
-            onScanQrCode = {
-                showSelectContactSheet = false
-                onCameraClick()
-            },
-            onNewContact = {
-                showSelectContactSheet = false
-                showNewContactDialog = true
-            }
-        )
     }
 
     if (showNewContactDialog) {
@@ -641,17 +512,16 @@ fun ConversationListScreen(
 }
 
 /**
- * WhatsApp-Style "Select Contact" Address Book Bottom Sheet
+ * WhatsApp-Style "Select Contact" Full Screen View
  * Supports:
  * - Search by contact name, @handle or Nepal phone number (+977...)
  * - Instant "Message +977..." dynamic action when typing any phone number
  * - Quick Action buttons: New Group, New Contact, Scan QR
- * - "CONTACTS ON EVRRY" section with 1-tap direct chat initiation
+ * - "CONTACTS ON EVRRY" section with 1-tap direct chat initiation and single-line aligned layout
  * - "INVITE TO EVRRY" section with SMS invite trigger
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SelectContactBottomSheet(
+fun SelectContactFullScreen(
     contacts: List<PhoneContactItem>,
     onDismiss: () -> Unit,
     onSelectContact: (PhoneContactItem) -> Unit,
@@ -661,7 +531,6 @@ fun SelectContactBottomSheet(
     onNewContact: () -> Unit = {}
 ) {
     var searchQuery by remember { mutableStateOf("") }
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     val registeredContacts = remember(contacts, searchQuery) {
         contacts.filter { it.isRegisteredOnEvrry }.filter {
@@ -687,196 +556,190 @@ fun SelectContactBottomSheet(
         digits.length >= 7
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = Color.White,
-        dragHandle = null
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.White)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .fillMaxHeight(0.92f)
+        // TOP BAR (WhatsApp style with status bar padding)
+        Surface(
+            color = EvrryPrimaryBlue,
+            modifier = Modifier.fillMaxWidth()
         ) {
-            // TOP BAR (WhatsApp style)
-            Surface(
-                color = EvrryPrimaryBlue,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(44.dp)) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
-                            tint = Color.White
-                        )
-                    }
-                    Column(modifier = Modifier.weight(1f).padding(start = 4.dp)) {
-                        Text(
-                            text = "Select contact",
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
-                        )
-                        Text(
-                            text = "${contacts.count { it.isRegisteredOnEvrry }} contacts on Evrry",
-                            fontSize = 12.sp,
-                            color = Color.White.copy(alpha = 0.85f)
-                        )
-                    }
-                }
-            }
-
-            // SEARCH BAR
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = { searchQuery = it },
-                placeholder = { Text("Search name or phone number (+977...)", fontSize = 13.sp) },
-                singleLine = true,
-                leadingIcon = {
-                    Icon(imageVector = Icons.Default.Search, contentDescription = null, tint = EvrryMutedText)
-                },
-                trailingIcon = {
-                    if (searchQuery.isNotEmpty()) {
-                        IconButton(onClick = { searchQuery = "" }) {
-                            Icon(Icons.Default.Close, contentDescription = "Clear", tint = EvrryMutedText)
-                        }
-                    }
-                },
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 10.dp)
-                    .height(52.dp),
-                shape = RoundedCornerShape(26.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    unfocusedContainerColor = Color(0xFFF1F5F9),
-                    focusedContainerColor = Color.White,
-                    unfocusedBorderColor = Color.Transparent,
-                    focusedBorderColor = EvrryPrimaryBlue
-                )
-            )
-
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 32.dp)
+                    .statusBarsPadding()
+                    .padding(horizontal = 8.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                // DYNAMIC DIRECT PHONE MESSAGE ACTION (When typing raw phone number)
-                if (isPhoneNumberQuery) {
-                    item {
-                        Surface(
-                            onClick = { onDirectPhoneChat(searchQuery.trim()) },
-                            color = Color(0xFFEFF6FF),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 6.dp),
-                            shape = RoundedCornerShape(14.dp)
+                IconButton(onClick = onDismiss, modifier = Modifier.size(44.dp)) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Back",
+                        tint = Color.White
+                    )
+                }
+                Column(modifier = Modifier.weight(1f).padding(start = 4.dp)) {
+                    Text(
+                        text = "Select contact",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                    Text(
+                        text = "${contacts.count { it.isRegisteredOnEvrry }} contacts on Evrry",
+                        fontSize = 12.sp,
+                        color = Color.White.copy(alpha = 0.85f)
+                    )
+                }
+            }
+        }
+
+        // SEARCH BAR
+        OutlinedTextField(
+            value = searchQuery,
+            onValueChange = { searchQuery = it },
+            placeholder = { Text("Search name or phone number (+977...)", fontSize = 13.sp) },
+            singleLine = true,
+            leadingIcon = {
+                Icon(imageVector = Icons.Default.Search, contentDescription = null, tint = EvrryMutedText)
+            },
+            trailingIcon = {
+                if (searchQuery.isNotEmpty()) {
+                    IconButton(onClick = { searchQuery = "" }) {
+                        Icon(Icons.Default.Close, contentDescription = "Clear", tint = EvrryMutedText)
+                    }
+                }
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 10.dp)
+                .height(52.dp),
+            shape = RoundedCornerShape(26.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                unfocusedContainerColor = Color(0xFFF1F5F9),
+                focusedContainerColor = Color.White,
+                unfocusedBorderColor = Color.Transparent,
+                focusedBorderColor = EvrryPrimaryBlue
+            )
+        )
+
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = 32.dp)
+        ) {
+            // DYNAMIC DIRECT PHONE MESSAGE ACTION (When typing raw phone number)
+            if (isPhoneNumberQuery) {
+                item {
+                    Surface(
+                        onClick = { onDirectPhoneChat(searchQuery.trim()) },
+                        color = Color(0xFFEFF6FF),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 6.dp),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Row(
-                                modifier = Modifier.padding(14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            Surface(
+                                color = EvrryPrimaryBlue,
+                                shape = CircleShape,
+                                modifier = Modifier.size(42.dp)
                             ) {
-                                Surface(
-                                    color = EvrryPrimaryBlue,
-                                    shape = CircleShape,
-                                    modifier = Modifier.size(42.dp)
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(
-                                            imageVector = Icons.Default.Phone,
-                                            contentDescription = null,
-                                            tint = Color.White,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
-                                }
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "Message $searchQuery",
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 15.sp,
-                                        color = EvrryPrimaryBlue
-                                    )
-                                    Text(
-                                        text = "Start end-to-end encrypted direct chat",
-                                        fontSize = 12.sp,
-                                        color = EvrryMutedText
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Default.Phone,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(20.dp)
                                     )
                                 }
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Message $searchQuery",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp,
+                                    color = EvrryPrimaryBlue
+                                )
+                                Text(
+                                    text = "Start end-to-end encrypted direct chat",
+                                    fontSize = 12.sp,
+                                    color = EvrryMutedText
+                                )
                             }
                         }
                     }
                 }
+            }
 
-                // QUICK ACTIONS (WhatsApp Style: New Group, New Contact, Scan QR)
+            // QUICK ACTIONS (WhatsApp Style: New Group, New Contact, Scan QR)
+            item {
+                Column(modifier = Modifier.padding(vertical = 4.dp)) {
+                    QuickActionRow(
+                        icon = Icons.Default.Group,
+                        title = "New group",
+                        subtitle = "Create family, ride or order group",
+                        onClick = onCreateGroup
+                    )
+                    QuickActionRow(
+                        icon = Icons.Default.PersonAdd,
+                        title = "New contact",
+                        subtitle = "Add to phonebook",
+                        onClick = onNewContact
+                    )
+                    QuickActionRow(
+                        icon = Icons.Default.QrCode,
+                        title = "Scan QR Code",
+                        subtitle = "Scan friend's personal QR to add instantly",
+                        onClick = onScanQrCode
+                    )
+                }
+                HorizontalDivider(
+                    color = EvrrySubtleBorder,
+                    thickness = 0.5.dp,
+                    modifier = Modifier.padding(vertical = 6.dp)
+                )
+            }
+
+            // SECTION 1: CONTACTS ON EVRRY
+            if (registeredContacts.isNotEmpty()) {
                 item {
-                    Column(modifier = Modifier.padding(vertical = 4.dp)) {
-                        QuickActionRow(
-                            icon = Icons.Default.Group,
-                            title = "New group",
-                            subtitle = "Create family, ride or order group",
-                            onClick = onCreateGroup
-                        )
-                        QuickActionRow(
-                            icon = Icons.Default.PersonAdd,
-                            title = "New contact",
-                            subtitle = "Add to phonebook",
-                            onClick = onNewContact
-                        )
-                        QuickActionRow(
-                            icon = Icons.Default.QrCode,
-                            title = "Scan QR Code",
-                            subtitle = "Scan friend's personal QR to add instantly",
-                            onClick = onScanQrCode
-                        )
-                    }
-                    HorizontalDivider(
-                        color = EvrrySubtleBorder,
-                        thickness = 0.5.dp,
-                        modifier = Modifier.padding(vertical = 6.dp)
+                    Text(
+                        text = "CONTACTS ON EVRRY",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = EvrryMutedText,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                     )
                 }
 
-                // SECTION 1: CONTACTS ON EVRRY
-                if (registeredContacts.isNotEmpty()) {
-                    item {
-                        Text(
-                            text = "CONTACTS ON EVRRY",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = EvrryMutedText,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                        )
-                    }
+                items(registeredContacts, key = { it.id }) { contact ->
+                    ContactItemRow(
+                        contact = contact,
+                        onClick = { onSelectContact(contact) }
+                    )
+                }
+            }
 
-                    items(registeredContacts, key = { it.id }) { contact ->
-                        ContactItemRow(
-                            contact = contact,
-                            onClick = { onSelectContact(contact) }
-                        )
-                    }
+            // SECTION 2: INVITE TO EVRRY
+            if (inviteContacts.isNotEmpty()) {
+                item {
+                    Text(
+                        text = "INVITE TO EVRRY",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = EvrryMutedText,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                    )
                 }
 
-                // SECTION 2: INVITE TO EVRRY
-                if (inviteContacts.isNotEmpty()) {
-                    item {
-                        Text(
-                            text = "INVITE TO EVRRY",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = EvrryMutedText,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
-                        )
-                    }
-
-                    items(inviteContacts, key = { it.id }) { contact ->
-                        InviteContactItemRow(contact = contact)
-                    }
+                items(inviteContacts, key = { it.id }) { contact ->
+                    InviteContactItemRow(contact = contact)
                 }
             }
         }
@@ -945,25 +808,31 @@ private fun ContactItemRow(
         Surface(
             color = EvrryPrimaryBlue.copy(alpha = 0.12f),
             shape = CircleShape,
-            modifier = Modifier.size(46.dp)
+            modifier = Modifier.size(44.dp)
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Text(
                     text = contact.name.take(2).uppercase(),
                     fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp,
+                    fontSize = 15.sp,
                     color = EvrryPrimaryBlue
                 )
             }
         }
 
         Column(modifier = Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Text(
                     text = contact.name,
                     fontWeight = FontWeight.Bold,
                     fontSize = 15.sp,
-                    color = EvrryDarkCharcoal
+                    color = EvrryDarkCharcoal,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
                 )
                 if (contact.handle != null) {
                     Spacer(modifier = Modifier.width(6.dp))
@@ -971,7 +840,9 @@ private fun ContactItemRow(
                         text = "@${contact.handle}",
                         fontSize = 12.sp,
                         color = EvrryPrimaryBlue,
-                        fontWeight = FontWeight.Medium
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -989,7 +860,8 @@ private fun ContactItemRow(
             text = contact.phone,
             fontSize = 12.sp,
             fontWeight = FontWeight.Medium,
-            color = Color(0xFF64748B)
+            color = Color(0xFF64748B),
+            maxLines = 1
         )
     }
 }

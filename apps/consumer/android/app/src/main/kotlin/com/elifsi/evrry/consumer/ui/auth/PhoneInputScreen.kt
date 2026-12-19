@@ -261,14 +261,18 @@ fun PhoneInputScreen(
                     Spacer(modifier = Modifier.height(22.dp))
                 }
 
-                // PRIMARY CTA: Triggers WhatsApp OTP verification on phone number
-                val isPhoneValid = phoneInput.length == 10 && passwordInput.length >= 6
+                // PRIMARY CTA: Triggers WhatsApp OTP verification or Direct Password Login
+                val isPhoneValid = phoneInput.length == 10
                 Button(
                     onClick = {
-                        viewModel.updatePhoneNumber(phoneInput)
-                        viewModel.selectChannel(OtpChannel.WHATSAPP)
-                        viewModel.requestOtp()
-                        onContinue()
+                        if (!isSignUp && passwordInput.length >= 6) {
+                            viewModel.signInWithPassword(phoneInput, passwordInput)
+                        } else {
+                            viewModel.updatePhoneNumber(phoneInput)
+                            viewModel.selectChannel(OtpChannel.WHATSAPP)
+                            viewModel.requestOtp()
+                            onContinue()
+                        }
                     },
                     enabled = isPhoneValid && !isLoading,
                     colors = ButtonDefaults.buttonColors(
@@ -284,7 +288,7 @@ fun PhoneInputScreen(
                         CircularProgressIndicator(color = Color.White, modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                     } else {
                         Text(
-                            text = if (isSignUp) "Create Account" else "Sign In",
+                            text = if (isSignUp) "Send Verification Code" else (if (passwordInput.length >= 6) "Sign In" else "Sign In with OTP"),
                             fontWeight = FontWeight.Bold,
                             fontSize = 15.sp
                         )
@@ -507,8 +511,9 @@ fun PhoneInputScreen(
                 }
 
                 // CONTINUE WITH GOOGLE
+                val context = androidx.compose.ui.platform.LocalContext.current
                 OutlinedButton(
-                    onClick = { viewModel.signInWithGoogle() },
+                    onClick = { viewModel.signInWithGoogle(context) },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(50.dp),
@@ -534,6 +539,32 @@ fun PhoneInputScreen(
                             text = "Continue with Google",
                             color = EvrryDarkCharcoal,
                             fontWeight = FontWeight.SemiBold,
+                            fontSize = 14.sp
+                        )
+                    }
+                }
+
+                // 1-TAP QUICK DEMO LOGIN (Instant Testing Mode)
+                FilledTonalButton(
+                    onClick = { viewModel.quickDemoLogin() },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = Color(0xFFEFF6FF),
+                        contentColor = EvrryPrimaryBlue
+                    )
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Text("⚡", fontSize = 15.sp)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Quick Demo Login (1-Tap)",
+                            fontWeight = FontWeight.Bold,
                             fontSize = 14.sp
                         )
                     }

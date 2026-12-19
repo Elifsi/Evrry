@@ -47,7 +47,10 @@ data class ActiveCallSession(
     val isMuted: Boolean = false,
     val isSpeakerOn: Boolean = false,
     val isVideoEnabled: Boolean = true,
-    val isFrontCamera: Boolean = true
+    val isFrontCamera: Boolean = true,
+    val roomName: String = "",
+    val isLiveKitConnected: Boolean = false,
+    val participantCount: Int = 1
 )
 
 @Serializable

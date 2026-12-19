@@ -1,5 +1,13 @@
 package com.elifsi.evrry.consumer.ui.camera
 
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.OptIn
+import androidx.camera.core.*
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.view.PreviewView
 import androidx.compose.animation.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -20,15 +28,25 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
 import coil.compose.AsyncImage
 import com.elifsi.evrry.consumer.model.CameraFilterLens
 import com.elifsi.evrry.consumer.model.QrScanResult
 import com.elifsi.evrry.consumer.ui.theme.EvrryNavy
 import com.elifsi.evrry.consumer.viewmodel.CameraViewModel
+import com.google.mlkit.vision.barcode.BarcodeScanning
+import com.google.mlkit.vision.common.InputImage
+import java.io.File
+import java.util.concurrent.Executors
+
+private val EvrryYellow = Color(0xFFFBBF24)
 
 @Composable
 fun CameraScreen(
@@ -38,6 +56,9 @@ fun CameraScreen(
     onCaptureComplete: (imageUrl: String, filterName: String) -> Unit,
     onNavigateAction: (target: String) -> Unit
 ) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+
     val snaps by viewModel.snaps.collectAsState()
     val selectedLens by viewModel.selectedLens.collectAsState()
     val detectedQr by viewModel.detectedQr.collectAsState()
@@ -49,6 +70,49 @@ fun CameraScreen(
     var showLenses by remember { mutableStateOf(false) }
     var isQrScannerActive by remember { mutableStateOf(true) }
     var showDemoQrMenu by remember { mutableStateOf(false) }
+    var isCapturing by remember { mutableStateOf(false) }
+
+    // CameraX instance references
+    var cameraProviderRef by remember { mutableStateOf<ProcessCameraProvider?>(null) }
+    var cameraControlRef by remember { mutableStateOf<CameraControl?>(null) }
+    var imageCaptureRef by remember { mutableStateOf<ImageCapture?>(null) }
+    var cameraHasError by remember { mutableStateOf(false) }
+
+    // Runtime CAMERA permission state
+    var hasCameraPermission by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+        )
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { isGranted ->
+        hasCameraPermission = isGranted
+    }
+
+    LaunchedEffect(Unit) {
+        if (!hasCameraPermission) {
+            permissionLauncher.launch(Manifest.permission.CAMERA)
+        }
+    }
+
+    // Explicit hardware cleanup when screen is disposed
+    DisposableEffect(lifecycleOwner) {
+        onDispose {
+            try {
+                cameraControlRef?.enableTorch(false)
+                cameraProviderRef?.unbindAll()
+            } catch (_: Exception) {}
+        }
+    }
+
+    // Toggle torch/flash when state changes
+    LaunchedEffect(isFlashOn) {
+        try {
+            cameraControlRef?.enableTorch(isFlashOn)
+        } catch (_: Exception) {}
+    }
 
     val latestSnap = snaps.firstOrNull()
 
@@ -57,68 +121,259 @@ fun CameraScreen(
             .fillMaxSize()
             .background(Color.Black)
     ) {
-        // Mock Camera Viewfinder Surface (High-Resolution Visual Preview)
+        if (hasCameraPermission && !cameraHasError) {
+            // Live Hardware CameraX Viewfinder
+            AndroidView(
+                factory = { ctx ->
+                    val previewView = PreviewView(ctx).apply {
+                        implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+                    }
+                    val cameraExecutor = Executors.newSingleThreadExecutor()
+                    val barcodeScanner = BarcodeScanning.getClient()
+
+                    val cameraProviderFuture = ProcessCameraProvider.getInstance(ctx)
+                    cameraProviderFuture.addListener({
+                        try {
+                            val cameraProvider = cameraProviderFuture.get()
+                            cameraProviderRef = cameraProvider
+
+                            val preview = Preview.Builder().build().also {
+                                it.setSurfaceProvider(previewView.surfaceProvider)
+                            }
+
+                            val imageCapture = ImageCapture.Builder()
+                                .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+                                .build()
+                            imageCaptureRef = imageCapture
+
+                            val imageAnalysis = ImageAnalysis.Builder()
+                                .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                                .build()
+
+                            imageAnalysis.setAnalyzer(cameraExecutor) { imageProxy ->
+                                if (isQrScannerActive && detectedQr == null) {
+                                    @OptIn(ExperimentalGetImage::class)
+                                    val mediaImage = imageProxy.image
+                                    if (mediaImage != null) {
+                                        val inputImage = InputImage.fromMediaImage(
+                                            mediaImage,
+                                            imageProxy.imageInfo.rotationDegrees
+                                        )
+                                        barcodeScanner.process(inputImage)
+                                            .addOnSuccessListener { barcodes ->
+                                                for (barcode in barcodes) {
+                                                    val raw = barcode.rawValue
+                                                    if (!raw.isNullOrBlank()) {
+                                                        viewModel.detectQr(raw)
+                                                        break
+                                                    }
+                                                }
+                                            }
+                                            .addOnCompleteListener {
+                                                imageProxy.close()
+                                            }
+                                    } else {
+                                        imageProxy.close()
+                                    }
+                                } else {
+                                    imageProxy.close()
+                                }
+                            }
+
+                            val cameraSelector = if (isFrontCamera) {
+                                CameraSelector.DEFAULT_FRONT_CAMERA
+                            } else {
+                                CameraSelector.DEFAULT_BACK_CAMERA
+                            }
+
+                            cameraProvider.unbindAll()
+                            val cam = cameraProvider.bindToLifecycle(
+                                lifecycleOwner,
+                                cameraSelector,
+                                preview,
+                                imageCapture,
+                                imageAnalysis
+                            )
+                            cameraControlRef = cam.cameraControl
+                        } catch (_: Exception) {
+                            cameraHasError = true
+                        }
+                    }, ContextCompat.getMainExecutor(ctx))
+
+                    previewView
+                },
+                modifier = Modifier.fillMaxSize(),
+                update = {
+                    // Update camera selection or flash if needed
+                }
+            )
+        } else if (!hasCameraPermission) {
+            // Permission Request State
+            Box(modifier = Modifier.fillMaxSize()) {
+                IconButton(
+                    onClick = onBack,
+                    modifier = Modifier
+                        .statusBarsPadding()
+                        .padding(16.dp)
+                        .size(42.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.15f))
+                        .align(Alignment.TopStart)
+                ) {
+                    Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = Color.White)
+                }
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(80.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.1f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.PhotoCamera,
+                            contentDescription = "Camera Permission",
+                            tint = EvrryYellow,
+                            modifier = Modifier.size(40.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(20.dp))
+                    Text(
+                        text = "Camera Access Required",
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "Evrry uses your camera to capture snaps, use AR lenses, and scan Nepal QR & Fonepay merchant codes instantly.",
+                        fontSize = 13.sp,
+                        color = Color.White.copy(alpha = 0.75f),
+                        textAlign = TextAlign.Center,
+                        lineHeight = 18.sp
+                    )
+                    Spacer(modifier = Modifier.height(24.dp))
+                    Button(
+                        onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) },
+                        colors = ButtonDefaults.buttonColors(containerColor = EvrryYellow),
+                        shape = RoundedCornerShape(14.dp),
+                        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp)
+                    ) {
+                        Text(
+                            text = "Grant Camera Permission",
+                            color = EvrryNavy,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    TextButton(onClick = onBack) {
+                        Text("Not Now", color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
+                    }
+                }
+            }
+        } else {
+            // Hardware Fallback Surface
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(if (isNightMode) Color(0xFF0F172A) else Color(0xFF1E293B)),
+                contentAlignment = Alignment.Center
+            ) {
+                IconButton(
+                    onClick = onBack,
+                    modifier = Modifier
+                        .statusBarsPadding()
+                        .padding(16.dp)
+                        .size(42.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.15f))
+                        .align(Alignment.TopStart)
+                ) {
+                    Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = Color.White)
+                }
+
+                Text(
+                    text = "Camera Unavailable (Preview Mode)",
+                    color = Color.White.copy(alpha = 0.6f),
+                    fontSize = 13.sp
+                )
+            }
+        }
+
+        // Lens Color Tone Overlay
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
-                    if (isNightMode) Color(0xFF0F172A)
-                    else Color(0xFF1E293B)
+                    when (selectedLens.id) {
+                        "gold" -> Color(0x22F59E0B)
+                        "everest" -> Color(0x2238BDF8)
+                        "vintage" -> Color(0x3378350F)
+                        "cyber" -> Color(0x22EC4899)
+                        "noir" -> Color(0x66000000)
+                        else -> Color.Transparent
+                    }
                 )
-        ) {
-            // Lens Color Tone Overlay
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        when (selectedLens.id) {
-                            "gold" -> Color(0x22F59E0B)
-                            "everest" -> Color(0x2238BDF8)
-                            "vintage" -> Color(0x3378350F)
-                            "cyber" -> Color(0x22EC4899)
-                            "noir" -> Color(0x66000000)
-                            else -> Color.Transparent
-                        }
-                    )
-            )
+        )
 
-            // Grid Alignment Overlay
-            if (showGrid) {
-                Column(modifier = Modifier.fillMaxSize()) {
-                    Row(modifier = Modifier.weight(1f)) {
-                        Box(modifier = Modifier.weight(1f).fillMaxHeight().border(0.5.dp, Color.White.copy(alpha = 0.2f)))
-                        Box(modifier = Modifier.weight(1f).fillMaxHeight().border(0.5.dp, Color.White.copy(alpha = 0.2f)))
-                        Box(modifier = Modifier.weight(1f).fillMaxHeight().border(0.5.dp, Color.White.copy(alpha = 0.2f)))
-                    }
-                    Row(modifier = Modifier.weight(1f)) {
-                        Box(modifier = Modifier.weight(1f).fillMaxHeight().border(0.5.dp, Color.White.copy(alpha = 0.2f)))
-                        Box(modifier = Modifier.weight(1f).fillMaxHeight().border(0.5.dp, Color.White.copy(alpha = 0.2f)))
-                        Box(modifier = Modifier.weight(1f).fillMaxHeight().border(0.5.dp, Color.White.copy(alpha = 0.2f)))
-                    }
-                    Row(modifier = Modifier.weight(1f)) {
-                        Box(modifier = Modifier.weight(1f).fillMaxHeight().border(0.5.dp, Color.White.copy(alpha = 0.2f)))
-                        Box(modifier = Modifier.weight(1f).fillMaxHeight().border(0.5.dp, Color.White.copy(alpha = 0.2f)))
-                        Box(modifier = Modifier.weight(1f).fillMaxHeight().border(0.5.dp, Color.White.copy(alpha = 0.2f)))
-                    }
+        // Grid Alignment Overlay
+        if (showGrid) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                Row(modifier = Modifier.weight(1f)) {
+                    Box(modifier = Modifier.weight(1f).fillMaxHeight().border(0.5.dp, Color.White.copy(alpha = 0.2f)))
+                    Box(modifier = Modifier.weight(1f).fillMaxHeight().border(0.5.dp, Color.White.copy(alpha = 0.2f)))
+                    Box(modifier = Modifier.weight(1f).fillMaxHeight().border(0.5.dp, Color.White.copy(alpha = 0.2f)))
+                }
+                Row(modifier = Modifier.weight(1f)) {
+                    Box(modifier = Modifier.weight(1f).fillMaxHeight().border(0.5.dp, Color.White.copy(alpha = 0.2f)))
+                    Box(modifier = Modifier.weight(1f).fillMaxHeight().border(0.5.dp, Color.White.copy(alpha = 0.2f)))
+                    Box(modifier = Modifier.weight(1f).fillMaxHeight().border(0.5.dp, Color.White.copy(alpha = 0.2f)))
+                }
+                Row(modifier = Modifier.weight(1f)) {
+                    Box(modifier = Modifier.weight(1f).fillMaxHeight().border(0.5.dp, Color.White.copy(alpha = 0.2f)))
+                    Box(modifier = Modifier.weight(1f).fillMaxHeight().border(0.5.dp, Color.White.copy(alpha = 0.2f)))
+                    Box(modifier = Modifier.weight(1f).fillMaxHeight().border(0.5.dp, Color.White.copy(alpha = 0.2f)))
                 }
             }
+        }
 
-            // QR Reticle Frame in Center
-            if (isQrScannerActive && detectedQr == null) {
-                Box(
-                    modifier = Modifier
-                        .size(200.dp)
-                        .align(Alignment.Center)
-                        .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(20.dp)),
-                    contentAlignment = Alignment.BottomCenter
+        // QR Reticle Frame in Center (Sleek Finder HUD)
+        if (isQrScannerActive && detectedQr == null) {
+            Box(
+                modifier = Modifier
+                    .size(220.dp)
+                    .align(Alignment.Center)
+                    .border(1.5.dp, EvrryYellow.copy(alpha = 0.5f), RoundedCornerShape(24.dp))
+                    .background(Color.White.copy(alpha = 0.03f)),
+                contentAlignment = Alignment.BottomCenter
+            ) {
+                Surface(
+                    color = Color.Black.copy(alpha = 0.45f),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.padding(bottom = 12.dp)
                 ) {
-                    Text(
-                        text = "Scan QR or Snap",
-                        color = Color.White.copy(alpha = 0.6f),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
-                        modifier = Modifier.padding(bottom = 12.dp)
-                    )
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text("⚡", fontSize = 10.sp)
+                        Text(
+                            text = "Scan QR or Snap",
+                            color = Color.White,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                 }
             }
         }
@@ -213,7 +468,7 @@ fun CameraScreen(
             }
         }
 
-        // Right-Side Snapchat-Style Vertical Tool Dock
+        // Right-Side Vertical Tool Dock
         Column(
             modifier = Modifier
                 .align(Alignment.TopEnd)
@@ -222,7 +477,24 @@ fun CameraScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             IconButton(
-                onClick = { isFrontCamera = !isFrontCamera },
+                onClick = {
+                    isFrontCamera = !isFrontCamera
+                    // Trigger camera provider rebind
+                    cameraProviderRef?.let { provider ->
+                        try {
+                            provider.unbindAll()
+                            val cameraSelector = if (isFrontCamera) {
+                                CameraSelector.DEFAULT_FRONT_CAMERA
+                            } else {
+                                CameraSelector.DEFAULT_BACK_CAMERA
+                            }
+                            imageCaptureRef?.let { capture ->
+                                val cam = provider.bindToLifecycle(lifecycleOwner, cameraSelector, capture)
+                                cameraControlRef = cam.cameraControl
+                            }
+                        } catch (_: Exception) {}
+                    }
+                },
                 modifier = Modifier.size(42.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.45f))
             ) {
                 Icon(Icons.Default.Cameraswitch, contentDescription = "Flip", tint = Color.White, modifier = Modifier.size(20.dp))
@@ -406,7 +678,7 @@ fun CameraScreen(
                                     .background(
                                         if (selectedLens.id == lens.id) Color.White
                                         else Color.Black.copy(alpha = 0.5f)
-                                    )
+                                        )
                                     .clickable { viewModel.selectLens(lens) }
                                     .padding(horizontal = 14.dp, vertical = 8.dp)
                             ) {
@@ -456,26 +728,60 @@ fun CameraScreen(
                         Text("Memories", color = Color.White.copy(alpha = 0.8f), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                     }
 
-                    // Large Snapchat-Style Shutter Button
+                    // Large Snapchat-Style Shutter Button with Real CameraX Image Capture
                     Box(
                         modifier = Modifier
                             .size(76.dp)
                             .clip(CircleShape)
                             .border(4.dp, Color.White, CircleShape)
                             .padding(6.dp)
-                            .clickable {
-                                // Capture high-resolution photo with active lens
-                                val samplePhotoUrl = "https://images.unsplash.com/photo-1544735716-392fe2489ffa?w=800&auto=format&fit=crop&q=80"
-                                onCaptureComplete(samplePhotoUrl, selectedLens.name)
+                            .clickable(enabled = !isCapturing) {
+                                isCapturing = true
+                                val photoFile = File(context.cacheDir, "snap_${System.currentTimeMillis()}.jpg")
+                                val capture = imageCaptureRef
+
+                                if (capture != null && hasCameraPermission) {
+                                    val outputOptions = ImageCapture.OutputFileOptions.Builder(photoFile).build()
+                                    capture.takePicture(
+                                        outputOptions,
+                                        ContextCompat.getMainExecutor(context),
+                                        object : ImageCapture.OnImageSavedCallback {
+                                            override fun onImageSaved(outputFileResults: ImageCapture.OutputFileResults) {
+                                                isCapturing = false
+                                                onCaptureComplete(photoFile.toURI().toString(), selectedLens.name)
+                                            }
+
+                                            override fun onError(exception: ImageCaptureException) {
+                                                isCapturing = false
+                                                // Fallback on error to sample capture
+                                                val fallback = "https://images.unsplash.com/photo-1544735716-392fe2489ffa?w=800&auto=format&fit=crop&q=80"
+                                                onCaptureComplete(fallback, selectedLens.name)
+                                            }
+                                        }
+                                    )
+                                } else {
+                                    isCapturing = false
+                                    // Fallback when hardware is not ready
+                                    val fallback = "https://images.unsplash.com/photo-1544735716-392fe2489ffa?w=800&auto=format&fit=crop&q=80"
+                                    onCaptureComplete(fallback, selectedLens.name)
+                                }
                             },
                         contentAlignment = Alignment.Center
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .clip(CircleShape)
-                                .background(Color.White)
-                        )
+                        if (isCapturing) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(36.dp),
+                                color = EvrryYellow,
+                                strokeWidth = 3.dp
+                            )
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clip(CircleShape)
+                                    .background(Color.White)
+                            )
+                        }
                     }
 
                     // Lenses Shortcut

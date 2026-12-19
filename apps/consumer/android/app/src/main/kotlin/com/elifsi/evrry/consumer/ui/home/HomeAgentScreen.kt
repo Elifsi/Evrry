@@ -1,8 +1,12 @@
 package com.elifsi.evrry.consumer.ui.home
 
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -11,6 +15,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -18,20 +23,34 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import coil.compose.AsyncImage
+import com.elifsi.evrry.consumer.model.FoodCatalogData
+import com.elifsi.evrry.consumer.model.GroceryCatalogData
+import com.elifsi.evrry.consumer.model.GroceryStore
+import com.elifsi.evrry.consumer.model.Restaurant
 import com.elifsi.evrry.consumer.ui.theme.*
+import com.elifsi.evrry.consumer.viewmodel.ChatMessage
 import com.elifsi.evrry.consumer.viewmodel.HomeViewModel
 import com.elifsi.evrry.consumer.viewmodel.VoiceState
-import kotlinx.coroutines.launch
 
 /**
- * Flagship Home AI Concierge Screen
- * GPT/Gemini-style side drawer, centered voice orb, clean chat composer.
+ * Evrry Home Screen (Consumer Android)
+ * Core Focus: Food Delivery & Grocery Mart ONLY (Finance, Rides, Super Pass removed)
+ * - Location indicator & realigned QR Scanner in top bar
+ * - 2-Service core grid: Food Delivery & Grocery Mart with direct navigation
+ * - Vertically scrollable feed of merchant listings modeled after Grab app layout
+ * - Floating side pop-up for Ellie AI Concierge with crystal-clear high-contrast text
  * Elifsi Technologies Private Limited
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -40,686 +59,564 @@ fun HomeAgentScreen(
     viewModel: HomeViewModel,
     displayName: String = "Rahul",
     cartItemCount: Int = 0,
-    onCartClick: (() -> Unit)? = null,
-    onMenuClick: () -> Unit = {},
-    onProfileClick: () -> Unit = {}
+    onNavigateToFood: () -> Unit,
+    onNavigateToGrocery: () -> Unit,
+    onNavigateToRides: () -> Unit,
+    onNavigateToExplore: () -> Unit,
+    onNavigateToScanner: () -> Unit,
+    onNavigateToWallet: () -> Unit,
+    onProfileClick: () -> Unit,
+    onNavigateToAi: () -> Unit = {},
+    onCartClick: () -> Unit = {},
+    onMenuClick: () -> Unit = {}
 ) {
-    val messages by viewModel.messages.collectAsState()
-    val voiceState by viewModel.voiceState.collectAsState()
-    val aiMode by viewModel.aiMode.collectAsState()
-    val caption by viewModel.caption.collectAsState()
-    val isMuted by viewModel.isMuted.collectAsState()
-    val inputText by viewModel.inputText.collectAsState()
+    val context = LocalContext.current
 
-    val drawerState = rememberDrawerState(DrawerValue.Closed)
-    val scope = rememberCoroutineScope()
-    val listState = rememberLazyListState()
-
-    LaunchedEffect(messages.size) {
-        if (messages.isNotEmpty()) {
-            listState.animateScrollToItem(messages.size - 1)
-        }
-    }
-
-    ModalNavigationDrawer(
-        drawerState = drawerState,
-        drawerContent = {
-            ModalDrawerSheet(
-                drawerContainerColor = Color.White,
-                modifier = Modifier.width(300.dp)
-            ) {
-                Column(
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFFF8FAFC))
+    ) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = 32.dp)
+        ) {
+            // 1. TOP HEADER (Location & Realigned Scanner & Profile)
+            item {
+                Box(
                     modifier = Modifier
-                        .fillMaxHeight()
-                        .padding(vertical = 16.dp)
+                        .fillMaxWidth()
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(Color(0xFF0038A8), EvrryPrimaryBlue)
+                            )
+                        )
+                        .statusBarsPadding()
+                        .padding(horizontal = 16.dp, vertical = 12.dp)
                 ) {
-                    // Drawer Header
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 8.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(
-                            text = "Evrry AI",
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = EvrryDarkCharcoal
-                        )
-                        IconButton(
-                            onClick = {
-                                scope.launch { drawerState.close() }
-                                viewModel.clearChat()
-                            },
-                            modifier = Modifier.size(36.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Edit,
-                                contentDescription = "New Chat",
-                                tint = EvrryMutedText,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    // New Chat Button
-                    Surface(
-                        onClick = {
-                            scope.launch { drawerState.close() }
-                            viewModel.clearChat()
-                        },
-                        shape = RoundedCornerShape(12.dp),
-                        color = Color(0xFFF1F5F9),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp)
-                    ) {
+                        // Location Picker
                         Row(
-                            modifier = Modifier.padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable { onNavigateToExplore() }
+                                .padding(vertical = 4.dp, horizontal = 4.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Add,
-                                contentDescription = "New",
-                                tint = EvrryDarkCharcoal,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Text(
-                                text = "New conversation",
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = EvrryDarkCharcoal
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    // Recent Section Label
-                    Text(
-                        text = "Recent",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = EvrryMutedText,
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)
-                    )
-
-                    // Chat History (scrollable middle)
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(horizontal = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        if (messages.isNotEmpty()) {
-                            val firstUserMsg = messages.firstOrNull { it.isUser }?.text ?: "Conversation"
                             Surface(
-                                onClick = { scope.launch { drawerState.close() } },
-                                shape = RoundedCornerShape(10.dp),
-                                color = Color(0xFFEFF6FF),
-                                modifier = Modifier.fillMaxWidth()
+                                shape = CircleShape,
+                                color = Color.White.copy(alpha = 0.2f),
+                                modifier = Modifier.size(36.dp)
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
+                                Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        imageVector = Icons.Default.ChatBubbleOutline,
-                                        contentDescription = null,
-                                        tint = EvrryPrimaryBlue,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Text(
-                                        text = firstUserMsg.take(32) + if (firstUserMsg.length > 32) "..." else "",
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = EvrryDarkCharcoal,
-                                        maxLines = 1
+                                        imageVector = Icons.Default.LocationOn,
+                                        contentDescription = "Location",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(20.dp)
                                     )
                                 }
-                            }
-                        }
-                    }
-
-                    // Bottom: Settings + Profile
-                    HorizontalDivider(
-                        color = Color(0xFFE2E8F0),
-                        modifier = Modifier.padding(horizontal = 16.dp)
-                    )
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    // AI & App Settings
-                    Surface(
-                        onClick = {
-                            scope.launch { drawerState.close() }
-                            onProfileClick()
-                        },
-                        shape = RoundedCornerShape(10.dp),
-                        color = Color.Transparent,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Settings,
-                                contentDescription = "Settings",
-                                tint = EvrryMutedText,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Text(
-                                text = "AI & App Settings",
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = EvrryDarkCharcoal
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(4.dp))
-
-                    // Profile at very bottom
-                    Surface(
-                        onClick = {
-                            scope.launch { drawerState.close() }
-                            onProfileClick()
-                        },
-                        shape = RoundedCornerShape(10.dp),
-                        color = Color.Transparent,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(32.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        Brush.linearGradient(
-                                            listOf(EvrryPrimaryBlue, Color(0xFF7C3AED))
-                                        )
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = (displayName.takeIf { it.isNotEmpty() } ?: "R").take(1).uppercase(),
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 13.sp,
-                                    color = Color.White
-                                )
                             }
                             Column {
                                 Text(
-                                    text = displayName.ifEmpty { "User" },
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = EvrryDarkCharcoal
+                                    text = "DELIVERING TO",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White.copy(alpha = 0.8f)
                                 )
-                                Text(
-                                    text = "View profile",
-                                    fontSize = 11.sp,
-                                    color = EvrryMutedText
-                                )
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = "Kathmandu Valley",
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White
+                                    )
+                                    Icon(
+                                        imageVector = Icons.Default.KeyboardArrowDown,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
                             }
                         }
-                    }
 
-                    Spacer(modifier = Modifier.height(8.dp))
-                }
-            }
-        }
-    ) {
-        // MAIN CONTENT
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            Color(0xFFF9FBFF),
-                            Color(0xFFFFFFFF),
-                            Color(0xFFE8F1FF)
-                        )
-                    )
-                )
-        ) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                // TOP BAR: [hamburger] --- [Ellie] --- [Cart]
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    IconButton(
-                        onClick = { scope.launch { drawerState.open() } },
-                        modifier = Modifier.size(40.dp)
-                    ) {
-                        Column(
-                            verticalArrangement = Arrangement.spacedBy(5.dp),
-                            modifier = Modifier.width(20.dp)
+                        // Right Actions: Realigned QR Scanner & Profile Avatar
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(2.5.dp)
-                                    .clip(RoundedCornerShape(2.dp))
-                                    .background(EvrryDarkCharcoal)
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth(0.75f)
-                                    .height(2.5.dp)
-                                    .clip(RoundedCornerShape(2.dp))
-                                    .background(EvrryDarkCharcoal)
-                            )
-                        }
-                    }
-
-                    // Static "Ellie" label (no model switcher)
-                    Text(
-                        text = "Ellie",
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = EvrryDarkCharcoal
-                    )
-
-                    // Cart only (profile moved to sidebar)
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .background(Color.White)
-                            .border(1.dp, EvrrySubtleBorder, CircleShape)
-                            .clickable { onCartClick?.invoke() },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.ShoppingCart,
-                            contentDescription = "Cart",
-                            tint = if (cartItemCount > 0) EvrryPrimaryBlue else EvrryDarkCharcoal,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        if (cartItemCount > 0) {
                             Surface(
-                                color = EvrryPrimaryBlue,
-                                shape = CircleShape,
                                 modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .offset(x = 2.dp, y = (-2).dp)
-                                    .size(18.dp)
+                                    .size(40.dp)
+                                    .clickable { onNavigateToScanner() },
+                                shape = RoundedCornerShape(12.dp),
+                                color = Color.White.copy(alpha = 0.2f),
+                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.3f))
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Default.QrCodeScanner,
+                                        contentDescription = "Scan QR",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
+
+                            Surface(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clickable { onProfileClick() },
+                                shape = CircleShape,
+                                color = Color.White.copy(alpha = 0.25f),
+                                border = BorderStroke(1.5.dp, Color.White)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Text(
-                                        text = if (cartItemCount > 99) "99+" else "$cartItemCount",
+                                        text = displayName.take(1).uppercase(),
                                         color = Color.White,
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        lineHeight = 10.sp
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.Bold
                                     )
                                 }
                             }
                         }
                     }
                 }
+            }
 
-                // =========================================================================
-                // MODE 1: CHAT SCREEN
-                // =========================================================================
-                if (aiMode == "chat") {
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                    ) {
-                        if (messages.isEmpty()) {
-                            // EMPTY HERO STATE with Voice Orb
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(horizontal = 28.dp)
-                                    .offset(y = (-20).dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
-                            ) {
-                                Text(
-                                    text = "Hi $displayName, what's on\nyour mind?",
-                                    fontSize = 28.sp,
-                                    fontWeight = FontWeight.Normal,
-                                    color = EvrryDarkCharcoal,
-                                    textAlign = TextAlign.Center,
-                                    lineHeight = 36.sp
-                                )
-
-                                Spacer(modifier = Modifier.height(40.dp))
-
-                                // ChatGPT-Style Voice Orb
-                                val infiniteTransition = rememberInfiniteTransition()
-                                val glowScale by infiniteTransition.animateFloat(
-                                    initialValue = 1f,
-                                    targetValue = 1.15f,
-                                    animationSpec = infiniteRepeatable(
-                                        animation = tween(2000, easing = FastOutSlowInEasing),
-                                        repeatMode = RepeatMode.Reverse
-                                    )
-                                )
-
-                                Box(contentAlignment = Alignment.Center) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(88.dp)
-                                            .scale(glowScale)
-                                            .clip(CircleShape)
-                                            .background(
-                                                Brush.radialGradient(
-                                                    colors = listOf(
-                                                        EvrryPrimaryBlue.copy(alpha = 0.15f),
-                                                        Color.Transparent
-                                                    )
-                                                )
-                                            )
-                                    )
-                                    Surface(
-                                        onClick = { viewModel.setAiMode("assistant") },
-                                        shape = CircleShape,
-                                        color = EvrryPrimaryBlue,
-                                        shadowElevation = 8.dp,
-                                        modifier = Modifier.size(64.dp)
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Icon(
-                                                imageVector = Icons.Default.Mic,
-                                                contentDescription = "Voice Chat",
-                                                tint = Color.White,
-                                                modifier = Modifier.size(28.dp)
-                                            )
-                                        }
-                                    }
-                                }
-
-                                Spacer(modifier = Modifier.height(12.dp))
-
-                                Text(
-                                    text = "Tap to talk with Ellie",
-                                    fontSize = 13.sp,
-                                    color = EvrryMutedText,
-                                    fontWeight = FontWeight.Medium
-                                )
-                            }
-                        } else {
-                            // TRANSCRIPT STREAM
-                            LazyColumn(
-                                state = listState,
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(horizontal = 16.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp),
-                                contentPadding = PaddingValues(top = 8.dp, bottom = 90.dp)
-                            ) {
-                                items(messages) { msg ->
-                                    val isUser = msg.isUser
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start
-                                    ) {
-                                        Surface(
-                                            color = if (isUser) EvrryPrimaryBlue else Color.White,
-                                            shape = RoundedCornerShape(
-                                                topStart = 18.dp,
-                                                topEnd = 18.dp,
-                                                bottomStart = if (isUser) 18.dp else 4.dp,
-                                                bottomEnd = if (isUser) 4.dp else 18.dp
-                                            ),
-                                            shadowElevation = if (isUser) 0.dp else 1.dp,
-                                            modifier = Modifier
-                                                .widthIn(max = 290.dp)
-                                                .border(
-                                                    width = if (isUser) 0.dp else 1.dp,
-                                                    color = if (isUser) Color.Transparent else EvrrySubtleBorder,
-                                                    shape = RoundedCornerShape(18.dp)
-                                                )
-                                        ) {
-                                            Text(
-                                                text = msg.text,
-                                                fontSize = 14.sp,
-                                                color = if (isUser) Color.White else EvrryDarkCharcoal,
-                                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        // FLOATING CAPSULE COMPOSER (no mic/waveform icons)
-                        Surface(
-                            color = Color.White,
-                            shadowElevation = 6.dp,
-                            shape = RoundedCornerShape(32.dp),
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 12.dp)
-                                .border(1.dp, Color(0xFFE2E8F0), RoundedCornerShape(32.dp))
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                IconButton(
-                                    onClick = { /* Media attachment */ },
-                                    modifier = Modifier.size(40.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Add,
-                                        contentDescription = "Attach",
-                                        tint = Color(0xFF64748B),
-                                        modifier = Modifier.size(22.dp)
-                                    )
-                                }
-
-                                TextField(
-                                    value = inputText,
-                                    onValueChange = { viewModel.updateInputText(it) },
-                                    placeholder = {
-                                        Text(
-                                            "Ask Evrry...",
-                                            fontSize = 15.sp,
-                                            color = Color(0xFF94A3B8),
-                                            fontWeight = FontWeight.Normal
-                                        )
-                                    },
-                                    colors = TextFieldDefaults.colors(
-                                        focusedContainerColor = Color.Transparent,
-                                        unfocusedContainerColor = Color.Transparent,
-                                        focusedIndicatorColor = Color.Transparent,
-                                        unfocusedIndicatorColor = Color.Transparent
-                                    ),
-                                    modifier = Modifier.weight(1f),
-                                    singleLine = true
-                                )
-
-                                if (inputText.trim().isNotEmpty()) {
-                                    IconButton(
-                                        onClick = { viewModel.sendMessage() },
-                                        modifier = Modifier
-                                            .size(38.dp)
-                                            .clip(CircleShape)
-                                            .background(EvrryPrimaryBlue)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Send,
-                                            contentDescription = "Send",
-                                            tint = Color.White,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // =========================================================================
-                // MODE 2: VOICE ASSISTANT SCREEN
-                // =========================================================================
-                if (aiMode == "assistant") {
+            // 2. CORE FOCUS: FOOD & MART (Direct Navigation Tiles)
+            item {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+                    color = Color.White
+                ) {
                     Column(
                         modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth(),
-                        verticalArrangement = Arrangement.SpaceBetween,
-                        horizontalAlignment = Alignment.CenterHorizontally
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 18.dp)
                     ) {
-                        Spacer(modifier = Modifier.height(20.dp))
-
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 32.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Text(
-                                text = caption.ifEmpty { "Hi $displayName, what's on\nyour mind?" },
-                                fontSize = 26.sp,
-                                fontWeight = FontWeight.Normal,
-                                color = EvrryDarkCharcoal,
-                                textAlign = TextAlign.Center,
-                                lineHeight = 35.sp
-                            )
-                            Spacer(modifier = Modifier.height(14.dp))
-                            Text(
-                                text = when (voiceState) {
-                                    VoiceState.LISTENING -> "Listening..."
-                                    VoiceState.THINKING -> "Thinking..."
-                                    VoiceState.SPEAKING -> "Speaking..."
-                                    else -> "Tap wave to talk"
-                                },
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = Color(0xFF94A3B8)
-                            )
-                        }
-
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 24.dp, vertical = 24.dp),
-                            horizontalArrangement = Arrangement.SpaceEvenly,
-                            verticalAlignment = Alignment.CenterVertically
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
+                            // FOOD DELIVERY TILE
                             Surface(
-                                onClick = { /* Media upload */ },
-                                shape = CircleShape,
-                                color = Color.White,
-                                shadowElevation = 3.dp,
                                 modifier = Modifier
-                                    .size(48.dp)
-                                    .border(1.dp, EvrrySubtleBorder, CircleShape)
+                                    .weight(1f)
+                                    .clickable { onNavigateToFood() },
+                                shape = RoundedCornerShape(18.dp),
+                                color = Color(0xFFFFF7ED),
+                                border = BorderStroke(1.5.dp, Color(0xFFFFEDD5)),
+                                shadowElevation = 1.dp
                             ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = Icons.Default.FileUpload,
-                                        contentDescription = "Upload",
-                                        tint = EvrryDarkCharcoal,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-                            }
-
-                            val infiniteTransition = rememberInfiniteTransition()
-                            val pulseScale by infiniteTransition.animateFloat(
-                                initialValue = 0.95f,
-                                targetValue = 1.05f,
-                                animationSpec = infiniteRepeatable(
-                                    animation = tween(600, easing = FastOutSlowInEasing),
-                                    repeatMode = RepeatMode.Reverse
-                                )
-                            )
-
-                            Surface(
-                                onClick = { viewModel.toggleVoiceOrb() },
-                                color = Color.White,
-                                shape = RoundedCornerShape(30.dp),
-                                shadowElevation = 4.dp,
-                                modifier = Modifier
-                                    .width(120.dp)
-                                    .height(54.dp)
-                                    .scale(if (voiceState != VoiceState.IDLE) pulseScale else 1.0f)
-                                    .border(1.5.dp, if (voiceState != VoiceState.IDLE) EvrryPrimaryBlue else EvrrySubtleBorder, RoundedCornerShape(30.dp))
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
+                                Column(
+                                    modifier = Modifier.padding(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
                                     Row(
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                        verticalAlignment = Alignment.CenterVertically
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.Top
                                     ) {
-                                        val barColor = if (voiceState != VoiceState.IDLE) EvrryPrimaryBlue else Color(0xFF94A3B8)
-                                        Box(modifier = Modifier.width(3.dp).height(12.dp).clip(RoundedCornerShape(2.dp)).background(barColor))
-                                        Box(modifier = Modifier.width(3.dp).height(24.dp).clip(RoundedCornerShape(2.dp)).background(barColor))
-                                        Box(modifier = Modifier.width(3.dp).height(18.dp).clip(RoundedCornerShape(2.dp)).background(barColor))
-                                        Box(modifier = Modifier.width(3.dp).height(28.dp).clip(RoundedCornerShape(2.dp)).background(barColor))
-                                        Box(modifier = Modifier.width(3.dp).height(14.dp).clip(RoundedCornerShape(2.dp)).background(barColor))
+                                        Surface(
+                                            modifier = Modifier.size(46.dp),
+                                            shape = RoundedCornerShape(14.dp),
+                                            color = Color(0xFFEA580C)
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Restaurant,
+                                                    contentDescription = "Food Delivery",
+                                                    tint = Color.White,
+                                                    modifier = Modifier.size(24.dp)
+                                                )
+                                            }
+                                        }
+                                        Surface(
+                                            color = Color(0xFFDC2626),
+                                            shape = RoundedCornerShape(6.dp)
+                                        ) {
+                                            Text(
+                                                text = "30 MINS",
+                                                fontSize = 9.sp,
+                                                fontWeight = FontWeight.Black,
+                                                color = Color.White,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                    }
+                                    Column {
+                                        Text(
+                                            text = "Food Delivery",
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = EvrryDarkCharcoal
+                                        )
+                                        Text(
+                                            text = "Momo, Pizza & Kitchens",
+                                            fontSize = 12.sp,
+                                            color = Color(0xFF78350F),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
                                     }
                                 }
                             }
 
+                            // GROCERY MART TILE
                             Surface(
-                                onClick = { viewModel.toggleMute() },
-                                shape = CircleShape,
-                                color = if (isMuted) Color(0xFFF1F5F9) else Color.White,
-                                shadowElevation = 3.dp,
                                 modifier = Modifier
-                                    .size(48.dp)
-                                    .border(1.dp, EvrrySubtleBorder, CircleShape)
+                                    .weight(1f)
+                                    .clickable { onNavigateToGrocery() },
+                                shape = RoundedCornerShape(18.dp),
+                                color = Color(0xFFECFDF5),
+                                border = BorderStroke(1.5.dp, Color(0xFFA7F3D0)),
+                                shadowElevation = 1.dp
                             ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = if (isMuted) Icons.Default.MicOff else Icons.Default.Mic,
-                                        contentDescription = "Mute",
-                                        tint = if (isMuted) Color(0xFFEF4444) else EvrryDarkCharcoal,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-                            }
-
-                            Surface(
-                                onClick = { viewModel.setAiMode("chat") },
-                                shape = CircleShape,
-                                color = Color.White,
-                                shadowElevation = 3.dp,
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .border(1.dp, EvrrySubtleBorder, CircleShape)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = Icons.Default.Close,
-                                        contentDescription = "Close",
-                                        tint = EvrryDarkCharcoal,
-                                        modifier = Modifier.size(20.dp)
-                                    )
+                                Column(
+                                    modifier = Modifier.padding(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.Top
+                                    ) {
+                                        Surface(
+                                            modifier = Modifier.size(46.dp),
+                                            shape = RoundedCornerShape(14.dp),
+                                            color = Color(0xFF059669)
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(
+                                                    imageVector = Icons.Default.ShoppingBag,
+                                                    contentDescription = "Grocery Mart",
+                                                    tint = Color.White,
+                                                    modifier = Modifier.size(24.dp)
+                                                )
+                                            }
+                                        }
+                                        Surface(
+                                            color = Color(0xFF047857),
+                                            shape = RoundedCornerShape(6.dp)
+                                        ) {
+                                            Text(
+                                                text = "10 MINS",
+                                                fontSize = 9.sp,
+                                                fontWeight = FontWeight.Black,
+                                                color = Color.White,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                    }
+                                    Column {
+                                        Text(
+                                            text = "Grocery Mart",
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = EvrryDarkCharcoal
+                                        )
+                                        Text(
+                                            text = "Blinkit 10m & Supermarkets",
+                                            fontSize = 12.sp,
+                                            color = Color(0xFF065F46),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
                                 }
                             }
                         }
+                    }
+                }
+            }
+
+            // 3. VERTICALLY SCROLLABLE FEED OF MERCHANT LISTINGS (Grab-style vertical feed)
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Popular Kitchens Near You",
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = EvrryDarkCharcoal
+                    )
+                    Text(
+                        text = "See All ›",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = EvrryPrimaryBlue,
+                        modifier = Modifier.clickable { onNavigateToFood() }
+                    )
+                }
+            }
+
+            // 2-Column Grab-style Restaurant Feed
+            val restaurants = FoodCatalogData.restaurants
+            restaurants.chunked(2).forEach { pair ->
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 5.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Grab2ColumnCard(
+                            title = pair[0].name,
+                            imageUrl = pair[0].imageUrl,
+                            rating = pair[0].rating,
+                            offer = pair[0].offer ?: "20% off",
+                            distanceOrEta = "${pair[0].deliveryEtaMinutes}m • ${pair[0].area.substringBefore(",")}",
+                            isFood = true,
+                            onClick = onNavigateToFood,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (pair.size > 1) {
+                            Grab2ColumnCard(
+                                title = pair[1].name,
+                                imageUrl = pair[1].imageUrl,
+                                rating = pair[1].rating,
+                                offer = pair[1].offer ?: "15% off",
+                                distanceOrEta = "${pair[1].deliveryEtaMinutes}m • ${pair[1].area.substringBefore(",")}",
+                                isFood = true,
+                                onClick = onNavigateToFood,
+                                modifier = Modifier.weight(1f)
+                            )
+                        } else {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Supermarkets & Express Marts",
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = EvrryDarkCharcoal
+                    )
+                    Text(
+                        text = "See All ›",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = EvrryPrimaryBlue,
+                        modifier = Modifier.clickable { onNavigateToGrocery() }
+                    )
+                }
+            }
+
+            // 2-Column Grab-style Supermarket Feed
+            val stores = GroceryCatalogData.partnerStores
+            stores.chunked(2).forEach { pair ->
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 5.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Grab2ColumnCard(
+                            title = pair[0].name,
+                            imageUrl = pair[0].imageUrl,
+                            rating = pair[0].rating,
+                            offer = pair[0].badge,
+                            distanceOrEta = "${pair[0].distanceKm}km • ${pair[0].area.substringBefore(",")}",
+                            isFood = false,
+                            onClick = onNavigateToGrocery,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (pair.size > 1) {
+                            Grab2ColumnCard(
+                                title = pair[1].name,
+                                imageUrl = pair[1].imageUrl,
+                                rating = pair[1].rating,
+                                offer = pair[1].badge,
+                                distanceOrEta = "${pair[1].distanceKm}km • ${pair[1].area.substringBefore(",")}",
+                                isFood = false,
+                                onClick = onNavigateToGrocery,
+                                modifier = Modifier.weight(1f)
+                            )
+                        } else {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+        }
+
+        // 4. FLOATING DEDICATED AI CONCIERGE BUTTON (Right Edge Side Button)
+        Surface(
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .padding(end = 0.dp)
+                .shadow(10.dp, RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp))
+                .clip(RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp))
+                .clickable { onNavigateToAi() },
+            color = EvrryPrimaryBlue
+        ) {
+            Row(
+                modifier = Modifier
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(Color(0xFF004CE8), Color(0xFF06B6D4))
+                        )
+                    )
+                    .padding(start = 14.dp, end = 18.dp, top = 12.dp, bottom = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.AutoAwesome,
+                    contentDescription = "AI",
+                    tint = Color.White,
+                    modifier = Modifier.size(18.dp)
+                )
+                Text(
+                    text = "Ellie AI",
+                    color = Color.White,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+    }
+}
+
+/**
+ * 2-Column Grab-style Card for Home Feed (Parity with Grab App)
+ */
+@Composable
+private fun Grab2ColumnCard(
+    title: String,
+    imageUrl: String?,
+    rating: Double,
+    offer: String?,
+    distanceOrEta: String,
+    isFood: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .clickable { onClick() },
+        shape = RoundedCornerShape(16.dp),
+        color = Color.White,
+        border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+        shadowElevation = 2.dp
+    ) {
+        Column {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(115.dp)
+                    .background(Color(0xFFF1F5F9))
+            ) {
+                if (!imageUrl.isNullOrBlank()) {
+                    AsyncImage(
+                        model = imageUrl,
+                        contentDescription = title,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop
+                    )
+                } else {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text(if (isFood) "🍽️" else "🏪", fontSize = 28.sp)
+                    }
+                }
+
+                // Orange discount banner overlay on top-left (exactly like Grab)
+                if (!offer.isNullOrBlank()) {
+                    Surface(
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(top = 8.dp),
+                        shape = RoundedCornerShape(topEnd = 6.dp, bottomEnd = 6.dp),
+                        color = Color(0xFFEA580C)
+                    ) {
+                        Text(
+                            text = offer,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                        )
+                    }
+                }
+            }
+
+            Column(
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = title,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = EvrryDarkCharcoal,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    lineHeight = 17.sp,
+                    modifier = Modifier.heightIn(min = 34.dp)
+                )
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text("★", fontSize = 11.sp, color = Color(0xFFEAB308))
+                        Text(
+                            text = "$rating",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = EvrryDarkCharcoal
+                        )
+                    }
+
+                    Text("•", color = Color(0xFFCBD5E1), fontSize = 11.sp)
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Text(if (isFood) "🍴" else "🛒", fontSize = 10.sp)
+                        Text(
+                            text = distanceOrEta,
+                            fontSize = 11.sp,
+                            color = Color(0xFF64748B),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
             }
         }
     }
 }
+
+

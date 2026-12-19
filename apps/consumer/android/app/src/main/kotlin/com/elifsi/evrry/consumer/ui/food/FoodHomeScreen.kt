@@ -156,34 +156,21 @@ fun FoodHomeScreen(
 
             // HEADER & LOCATION
             item {
-                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Text("📍", fontSize = 13.sp)
+                        Text("📍", fontSize = 14.sp)
                         Text(
                             text = "Delivering to: Jhamsikhel, Lalitpur",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
                             color = EvrryDarkCharcoal
                         )
                     }
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "Food Delivery",
-                        fontSize = 26.sp,
-                        fontWeight = FontWeight.Black,
-                        color = EvrryDarkCharcoal,
-                        letterSpacing = (-0.5).sp
-                    )
-                    Text(
-                        text = "Order from Kathmandu & Lalitpur's top kitchens • Authentic local taste",
-                        fontSize = 12.sp,
-                        color = EvrryMutedText
-                    )
 
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
 
                     // Specialized Delivery vs Pickup toggle
                     FulfillmentModeSwitcher(
@@ -194,69 +181,13 @@ fun FoodHomeScreen(
                 }
             }
 
-            // PROMOTIONAL PERKS BANNER
-            item {
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                    shape = RoundedCornerShape(20.dp),
-                    color = Color.Transparent
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .background(
-                                Brush.horizontalGradient(
-                                    colors = listOf(Color(0xFFF97316), Color(0xFFD97706))
-                                )
-                            )
-                            .padding(16.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Surface(
-                                    color = Color.White.copy(alpha = 0.25f),
-                                    shape = RoundedCornerShape(8.dp)
-                                ) {
-                                    Text(
-                                        text = "🏷️ EVRRY Food Fest",
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Black,
-                                        color = Color.White,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                    )
-                                }
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Text(
-                                    text = "20% OFF on Roadhouse & Jimbu",
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White
-                                )
-                                Text(
-                                    text = "Use code: NEPAL20 • Free delivery on Rs 1,000+",
-                                    fontSize = 11.sp,
-                                    color = Color.White.copy(alpha = 0.85f),
-                                    modifier = Modifier.padding(top = 2.dp)
-                                )
-                            }
-                            Text("🍕", fontSize = 38.sp)
-                        }
-                    }
-                }
-            }
-
             // SEARCH BAR
             item {
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 6.dp),
-                    shape = RoundedCornerShape(16.dp),
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    shape = RoundedCornerShape(14.dp),
                     color = Color.White,
                     shadowElevation = 1.dp,
                     border = androidx.compose.foundation.BorderStroke(1.dp, EvrrySubtleBorder)
@@ -264,9 +195,9 @@ fun FoodHomeScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.Search,
@@ -279,8 +210,8 @@ fun FoodHomeScreen(
                             onValueChange = { foodViewModel.setSearchQuery(it) },
                             placeholder = {
                                 Text(
-                                    "Search restaurants, cuisines, momo, pizza...",
-                                    fontSize = 12.sp,
+                                    "Search restaurant",
+                                    fontSize = 13.sp,
                                     color = EvrryMutedText
                                 )
                             },
@@ -308,47 +239,46 @@ fun FoodHomeScreen(
                 }
             }
 
-            // CUISINE HORIZONTAL SCROLL CAROUSEL
+            // COMPACT CUISINE HORIZONTAL SCROLL (Small chips)
             item {
-                Column(modifier = Modifier.padding(top = 10.dp)) {
+                Column(modifier = Modifier.padding(top = 4.dp)) {
                     Text(
-                        text = "WHAT ARE YOU CRAVING?",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Black,
-                        color = EvrryMutedText,
-                        letterSpacing = 0.8.sp,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                        text = "What are you craving?",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = EvrryDarkCharcoal,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
                     )
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalScroll(rememberScrollState())
-                            .padding(horizontal = 16.dp, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            .padding(horizontal = 16.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         foodViewModel.cuisines.forEach { c ->
                             val isSelected = selectedCuisine == c.id
                             Surface(
                                 color = if (isSelected) Color(0xFFF97316) else Color.White,
-                                shape = RoundedCornerShape(16.dp),
-                                shadowElevation = if (isSelected) 2.dp else 0.dp,
+                                shape = RoundedCornerShape(20.dp),
+                                shadowElevation = if (isSelected) 1.dp else 0.dp,
                                 modifier = Modifier
                                     .border(
                                         1.dp,
                                         if (isSelected) Color(0xFFF97316) else EvrrySubtleBorder,
-                                        RoundedCornerShape(16.dp)
+                                        RoundedCornerShape(20.dp)
                                     )
                                     .clickable { foodViewModel.selectCuisine(c.id) }
                             ) {
-                                Column(
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    Text(text = c.emoji, fontSize = 22.sp)
+                                    Text(text = c.emoji, fontSize = 13.sp)
                                     Text(
                                         text = c.label,
-                                        fontSize = 11.sp,
+                                        fontSize = 12.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = if (isSelected) Color.White else EvrryDarkCharcoal
                                     )
@@ -365,7 +295,7 @@ fun FoodHomeScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     foodViewModel.quickFilters.forEach { f ->
@@ -398,20 +328,19 @@ fun FoodHomeScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "OPEN RESTAURANTS (${filteredRestaurants.size})",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Black,
-                        color = EvrryMutedText,
-                        letterSpacing = 0.8.sp
+                        text = "Open Restaurants (${filteredRestaurants.size})",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = EvrryDarkCharcoal
                     )
                     Text(
-                        text = "Sorted by Rating & Distance",
-                        fontSize = 11.sp,
+                        text = "Rating & Distance",
+                        fontSize = 12.sp,
                         color = EvrryMutedText
                     )
                 }
@@ -522,16 +451,12 @@ fun RestaurantCardItem(
         border = androidx.compose.foundation.BorderStroke(1.dp, EvrrySubtleBorder)
     ) {
         Column {
-            // Gradient Header with Restaurant Accent
+            // Cover Photography Header with Dynamic Badges
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(90.dp)
-                    .background(
-                        Brush.linearGradient(
-                            colors = listOf(Color(restaurant.gradientFrom), Color(restaurant.gradientTo))
-                        )
-                    )
+                    .height(150.dp)
+                    .background(Color(0xFFF1F5F9))
             ) {
                 if (!restaurant.imageUrl.isNullOrBlank()) {
                     AsyncImage(
@@ -545,7 +470,11 @@ fun RestaurantCardItem(
                             .fillMaxSize()
                             .background(
                                 Brush.verticalGradient(
-                                    colors = listOf(Color.Black.copy(alpha = 0.45f), Color.Black.copy(alpha = 0.2f))
+                                    colors = listOf(
+                                        Color.Black.copy(alpha = 0.20f),
+                                        Color.Transparent,
+                                        Color.Black.copy(alpha = 0.30f)
+                                    )
                                 )
                             )
                     )
@@ -602,16 +531,20 @@ fun RestaurantCardItem(
                     text = restaurant.name,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
-                    color = EvrryDarkCharcoal
+                    color = EvrryDarkCharcoal,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                 )
                 Text(
                     text = restaurant.cuisines.joinToString(" • "),
                     fontSize = 12.sp,
                     color = EvrryMutedText,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 2.dp)
                 )
 
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(8.dp))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -619,26 +552,38 @@ fun RestaurantCardItem(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(
+                        modifier = Modifier.weight(1f, fill = false),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
                             text = "🕒 ${restaurant.deliveryEtaMinutes} min",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Medium,
-                            color = EvrryDarkCharcoal
+                            color = EvrryDarkCharcoal,
+                            maxLines = 1
+                        )
+                        Text(
+                            text = "•",
+                            fontSize = 11.sp,
+                            color = Color(0xFFCBD5E1)
                         )
                         Text(
                             text = "📍 ${restaurant.area}",
                             fontSize = 11.sp,
-                            color = EvrryMutedText
+                            color = EvrryMutedText,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
                         )
                     }
                     Text(
                         text = "Rs ${restaurant.priceForTwo} for two",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = EvrryDarkCharcoal
+                        color = EvrryDarkCharcoal,
+                        maxLines = 1,
+                        modifier = Modifier.padding(start = 8.dp)
                     )
                 }
 

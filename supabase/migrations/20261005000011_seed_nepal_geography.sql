@@ -699,7 +699,7 @@ INSERT INTO public.local_levels (id, district_id, type_id, name, nepali_name) VA
   (594, 51, 4, 'Madane', 'मदने'),
   (595, 51, 4, 'Malika', 'मलिका'),
   (596, 51, 4, 'Chatrakot', 'चत्रकोट'),
-  (597, 51, 4, 'Chatrakot', 'चत्रकोट'),
+  (597, 51, 4, 'Dhurkot', 'धुर्कोट'),
   (598, 51, 4, 'Satyawati', 'सत्यवती'),
   (599, 51, 4, 'Chandrakot', 'चन्द्रकोट'),
   (600, 51, 4, 'Kaligandaki', 'कालीगण्डकी'),

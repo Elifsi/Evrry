@@ -7,13 +7,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.elifsi.evrry.consumer.model.AuthScreenState
+import com.elifsi.evrry.consumer.security.SessionManager
 import com.elifsi.evrry.consumer.ui.activity.ActivityScreen
 import com.elifsi.evrry.consumer.ui.auth.OtpVerifyScreen
 import com.elifsi.evrry.consumer.ui.auth.PhoneInputScreen
 import com.elifsi.evrry.consumer.ui.auth.SplashScreen
 import com.elifsi.evrry.consumer.ui.onboarding.OnboardingScreen
+import com.elifsi.evrry.consumer.ui.ai.EllieAiConciergeScreen
 import com.elifsi.evrry.consumer.ui.cart.CartCheckoutScreen
 import com.elifsi.evrry.consumer.ui.components.EvrryBottomBar
 import com.elifsi.evrry.consumer.ui.explore.ExploreScreen
@@ -81,7 +85,7 @@ fun EvrryConsumerNavHost(
         is AuthScreenState.Splash -> {
             SplashScreen(
                 viewModel = authViewModel,
-                hasSeenOnboarding = false
+                hasSeenOnboarding = SessionManager.hasSeenOnboarding()
             )
         }
         is AuthScreenState.Onboarding -> {
@@ -90,7 +94,7 @@ fun EvrryConsumerNavHost(
                 onComplete = { authViewModel.finishOnboarding() }
             )
         }
-        is AuthScreenState.Idle -> {
+        is AuthScreenState.Idle, is AuthScreenState.Error -> {
             PhoneInputScreen(
                 viewModel = authViewModel,
                 onContinue = { /* state transitions internally to OtpRequested */ }
@@ -103,7 +107,7 @@ fun EvrryConsumerNavHost(
                 onSuccess = { currentTab = "home" }
             )
         }
-        is AuthScreenState.Authenticated, is AuthScreenState.Error -> {
+        is AuthScreenState.Authenticated -> {
             val showBottomBar = inSubRoute == null || inSubRoute in listOf("food_home", "grocery_home", "rides")
 
             // SYSTEM BACK BUTTON HANDLER: Pops sub-routes or returns to Home tab instead of closing the app
@@ -137,6 +141,70 @@ fun EvrryConsumerNavHost(
                 }
             ) { paddingValues ->
                 Box(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
+                    // Incoming Call Alert Dialog for Multi-Device Signaling
+                    val incomingInvite by callViewModel.incomingInvite.collectAsState()
+                    val currentCallSession by callViewModel.callSession.collectAsState()
+
+                    if (incomingInvite != null && currentCallSession == null) {
+                        androidx.compose.material3.AlertDialog(
+                            onDismissRequest = { callViewModel.declineCall(incomingInvite) },
+                            containerColor = androidx.compose.ui.graphics.Color(0xFF0F172A),
+                            titleContentColor = androidx.compose.ui.graphics.Color.White,
+                            textContentColor = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.8f),
+                            title = {
+                                androidx.compose.material3.Text(
+                                    text = "Incoming ${if (incomingInvite!!.callType == CallType.VIDEO) "Video" else "Audio"} Call",
+                                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+                                )
+                            },
+                            text = {
+                                androidx.compose.foundation.layout.Column(
+                                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)
+                                ) {
+                                    androidx.compose.material3.Text(
+                                        text = incomingInvite!!.callerName,
+                                        fontSize = 18.sp,
+                                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                                        color = androidx.compose.ui.graphics.Color.White
+                                    )
+                                    androidx.compose.material3.Text(
+                                        text = "LiveKit Room: ${incomingInvite!!.roomName}",
+                                        fontSize = 12.sp,
+                                        color = androidx.compose.ui.graphics.Color(0xFF38BDF8)
+                                    )
+                                }
+                            },
+                            confirmButton = {
+                                androidx.compose.material3.Button(
+                                    onClick = {
+                                        val isVideo = incomingInvite!!.callType == CallType.VIDEO
+                                        callViewModel.answerCall(incomingInvite!!)
+                                        inSubRoute = if (isVideo) "video_call" else "voice_call"
+                                    },
+                                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                                        containerColor = androidx.compose.ui.graphics.Color(0xFF10B981)
+                                    )
+                                ) {
+                                    androidx.compose.material3.Text(
+                                        "Answer",
+                                        color = androidx.compose.ui.graphics.Color.White,
+                                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+                                    )
+                                }
+                            },
+                            dismissButton = {
+                                androidx.compose.material3.OutlinedButton(
+                                    onClick = { callViewModel.declineCall(incomingInvite) },
+                                    colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
+                                        contentColor = androidx.compose.ui.graphics.Color(0xFFEF4444)
+                                    )
+                                ) {
+                                    androidx.compose.material3.Text("Decline", color = androidx.compose.ui.graphics.Color(0xFFEF4444))
+                                }
+                            }
+                        )
+                    }
+
                     when (inSubRoute) {
                         "food_home" -> {
                             FoodHomeScreen(
@@ -197,6 +265,15 @@ fun EvrryConsumerNavHost(
                                 onNavigateToCart = {
                                     previousSubRoute = "restaurant_detail"
                                     inSubRoute = "cart"
+                                }
+                            )
+                        }
+                        "ai_concierge" -> {
+                            EllieAiConciergeScreen(
+                                viewModel = homeViewModel,
+                                onBack = {
+                                    inSubRoute = previousSubRoute
+                                    previousSubRoute = null
                                 }
                             )
                         }
@@ -270,7 +347,8 @@ fun EvrryConsumerNavHost(
                                 onLogout = {
                                     inSubRoute = null
                                     previousSubRoute = null
-                                    authViewModel.resetToPhoneInput()
+                                    currentTab = "home"
+                                    authViewModel.logout()
                                 }
                             )
                         }
@@ -360,6 +438,7 @@ fun EvrryConsumerNavHost(
                                 ChatRoomScreen(
                                     chat = selectedChat!!,
                                     chatViewModel = chatViewModel,
+                                    callViewModel = callViewModel,
                                     onBack = {
                                         inSubRoute = previousSubRoute
                                         previousSubRoute = null
@@ -518,7 +597,34 @@ fun EvrryConsumerNavHost(
                                             inSubRoute = "cart"
                                         },
                                         onMenuClick = { currentTab = "profile" },
-                                        onProfileClick = { currentTab = "profile" }
+                                        onProfileClick = { currentTab = "profile" },
+                                        onNavigateToRides = {
+                                            previousSubRoute = null
+                                            inSubRoute = "rides"
+                                        },
+                                        onNavigateToFood = {
+                                            previousSubRoute = null
+                                            inSubRoute = "food_home"
+                                        },
+                                        onNavigateToGrocery = {
+                                            previousSubRoute = null
+                                            inSubRoute = "grocery_home"
+                                        },
+                                        onNavigateToExplore = {
+                                            currentTab = "explore"
+                                        },
+                                        onNavigateToAi = {
+                                            previousSubRoute = null
+                                            inSubRoute = "ai_concierge"
+                                        },
+                                        onNavigateToScanner = {
+                                            previousSubRoute = null
+                                            inSubRoute = "camera"
+                                        },
+                                        onNavigateToWallet = {
+                                            previousSubRoute = null
+                                            inSubRoute = "payment_methods"
+                                        }
                                     )
                                 }
                                 "explore" -> {
@@ -656,7 +762,7 @@ fun EvrryConsumerNavHost(
                                         },
                                         onNavigateToAiSettings = {
                                             previousSubRoute = null
-                                            inSubRoute = "settings"
+                                            inSubRoute = "ai_concierge"
                                         },
                                         onNavigateToAppSettings = {
                                             previousSubRoute = null
@@ -667,7 +773,10 @@ fun EvrryConsumerNavHost(
                                             inSubRoute = "privacy_security"
                                         },
                                         onLogout = {
-                                            authViewModel.resetToPhoneInput()
+                                            inSubRoute = null
+                                            previousSubRoute = null
+                                            currentTab = "home"
+                                            authViewModel.logout()
                                         }
                                     )
                                 }

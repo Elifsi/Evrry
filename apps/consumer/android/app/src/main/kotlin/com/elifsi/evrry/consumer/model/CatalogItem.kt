@@ -56,6 +56,7 @@ object MockCatalogData {
             vendorId = "vnd_momo_ktm",
             rating = 4.9,
             etaMinutes = 20,
+            imageUrl = "https://images.unsplash.com/photo-1534422298391-e4f8c172dddb?w=600&q=80",
             tags = listOf("Bestseller", "Local", "Spicy")
         ),
         CatalogItem(
@@ -68,6 +69,7 @@ object MockCatalogData {
             vendorId = "vnd_thakali_ktm",
             rating = 4.9,
             etaMinutes = 35,
+            imageUrl = "https://images.unsplash.com/photo-1626777552726-4a6b54c97e46?w=600&q=80",
             tags = listOf("Thakali", "Authentic")
         ),
         CatalogItem(
@@ -80,6 +82,7 @@ object MockCatalogData {
             vendorId = "vnd_mart_fresh",
             rating = 4.8,
             etaMinutes = 15,
+            imageUrl = "https://images.unsplash.com/photo-1560806887-1e4cd0b6cbd6?w=600&q=80",
             tags = listOf("Organic", "Fresh")
         ),
         CatalogItem(
@@ -93,6 +96,7 @@ object MockCatalogData {
             vendorId = "vnd_hotel_lakeside",
             rating = 4.9,
             etaMinutes = 0,
+            imageUrl = "https://images.unsplash.com/photo-1566073771259-6a8506099945?w=600&q=80",
             tags = listOf("Mountain View", "Breakfast Included")
         ),
         CatalogItem(
@@ -105,6 +109,7 @@ object MockCatalogData {
             vendorId = "vnd_res_jham",
             rating = 4.7,
             etaMinutes = 0,
+            imageUrl = "https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?w=600&q=80",
             tags = listOf("Verified Lalpurja", "No Broker Fee")
         )
     )

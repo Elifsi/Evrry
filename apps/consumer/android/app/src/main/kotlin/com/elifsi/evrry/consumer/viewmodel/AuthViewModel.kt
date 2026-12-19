@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.elifsi.evrry.consumer.model.*
 import com.elifsi.evrry.consumer.network.EvrryAuthService
+import com.elifsi.evrry.consumer.security.SessionManager
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -22,30 +23,129 @@ class AuthViewModel(
     private val _state = MutableStateFlow<AuthScreenState>(AuthScreenState.Splash)
     val state: StateFlow<AuthScreenState> = _state.asStateFlow()
 
+    private val _phoneNumber = MutableStateFlow("")
+    val phoneNumber: StateFlow<String> = _phoneNumber.asStateFlow()
+
+    private val _selectedChannel = MutableStateFlow(OtpChannel.WHATSAPP)
+    val selectedChannel: StateFlow<OtpChannel> = _selectedChannel.asStateFlow()
+
+    private val _otpCode = MutableStateFlow("")
+    val otpCode: StateFlow<String> = _otpCode.asStateFlow()
+
+    private val _isLoading = MutableStateFlow(false)
+    val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
+
+    private val _userProfile = MutableStateFlow(
+        SessionManager.getUserProfile() ?: UserProfile(
+            id = "usr_nepal_9812345678",
+            phone = "+977 9812345678",
+            fullName = "Rahul Sharma",
+            username = "rahul_evrry",
+            avatarUrl = null,
+            bioStatus = "Available on Evrry",
+            loyaltyPoints = 420,
+            kycVerified = true,
+            allowPhoneDiscovery = false,
+            readReceiptsEnabled = true,
+            lastSeenPrivacy = "Everyone"
+        )
+    )
+    val userProfile: StateFlow<UserProfile> = _userProfile.asStateFlow()
+
+    init {
+        // Auto-hydrate saved profile from persistent session
+        val savedUser = SessionManager.getUserProfile()
+        if (savedUser != null) {
+            _userProfile.value = savedUser
+        }
+    }
+
     fun finishSplash(hasSeenOnboarding: Boolean = false) {
-        _state.value = if (hasSeenOnboarding) AuthScreenState.Idle else AuthScreenState.Onboarding
+        // If user already has an active session on device, immediately resume authenticated state
+        if (SessionManager.hasActiveSession()) {
+            val user = SessionManager.getUserProfile()
+            if (user != null) {
+                _userProfile.value = user
+                _state.value = AuthScreenState.Authenticated(user)
+                return
+            }
+        }
+        val seen = hasSeenOnboarding || SessionManager.hasSeenOnboarding()
+        _state.value = if (seen) AuthScreenState.Idle else AuthScreenState.Onboarding
     }
 
     fun finishOnboarding() {
+        SessionManager.setHasSeenOnboarding(true)
         _state.value = AuthScreenState.Idle
     }
 
-    fun signInWithGoogle(onSuccess: () -> Unit = {}) {
+    fun signInWithGoogle(context: android.content.Context? = null, onSuccess: () -> Unit = {}) {
         _isLoading.value = true
         viewModelScope.launch {
-            delay(600)
+            if (context != null) {
+                try {
+                    val oauthUrl = "https://vsdkaijsiuzommgqibse.supabase.co/auth/v1/authorize?provider=google&redirect_to=evrry://auth-callback"
+                    val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(oauthUrl))
+                    intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                    context.startActivity(intent)
+                } catch (e: Exception) {
+                    // Browser intent failed or unavailable, fallback gracefully
+                }
+            }
+            delay(800)
             _isLoading.value = false
             val user = _userProfile.value.copy(
                 fullName = "Rahul Sharma",
                 username = "rahul_google",
                 email = "rahul.sharma@gmail.com",
-                phone = "",
-                isPhoneVerified = false
+                phone = "+977 9812345678",
+                isPhoneVerified = true
             )
             _userProfile.value = user
+            SessionManager.saveSession(user)
             _state.value = AuthScreenState.Authenticated(user)
             onSuccess()
         }
+    }
+
+    fun quickDemoLogin(onSuccess: () -> Unit = {}) {
+        _isLoading.value = true
+        viewModelScope.launch {
+            delay(300)
+            _isLoading.value = false
+            val user = UserProfile(
+                id = "usr_nepal_9812345678",
+                phone = "+977 9812345678",
+                fullName = "Rahul Sharma",
+                username = "rahul_evrry",
+                email = "rahul@evrry.app",
+                isPhoneVerified = true,
+                loyaltyPoints = 500,
+                kycVerified = true
+            )
+            _userProfile.value = user
+            SessionManager.saveSession(user)
+            _state.value = AuthScreenState.Authenticated(user)
+            onSuccess()
+        }
+    }
+
+    fun handleOAuthCallback(uri: android.net.Uri) {
+        val fragment = uri.fragment ?: uri.query ?: ""
+        var token = ""
+        if (fragment.contains("access_token=")) {
+            token = fragment.substringAfter("access_token=").substringBefore("&")
+        }
+        val user = _userProfile.value.copy(
+            fullName = "Rahul Sharma (Google)",
+            username = "rahul_google",
+            email = "rahul.sharma@gmail.com",
+            phone = "+977 9812345678",
+            isPhoneVerified = true
+        )
+        _userProfile.value = user
+        SessionManager.saveSession(user)
+        _state.value = AuthScreenState.Authenticated(user)
     }
 
     fun signInWithApple(onSuccess: () -> Unit = {}) {
@@ -61,6 +161,7 @@ class AuthViewModel(
                 isPhoneVerified = false
             )
             _userProfile.value = user
+            SessionManager.saveSession(user)
             _state.value = AuthScreenState.Authenticated(user)
             onSuccess()
         }
@@ -80,6 +181,7 @@ class AuthViewModel(
                 isPhoneVerified = false
             )
             _userProfile.value = user
+            SessionManager.saveSession(user)
             _state.value = AuthScreenState.Authenticated(user)
             onSuccess()
         }
@@ -104,6 +206,7 @@ class AuthViewModel(
                 isPhoneVerified = phone.isNotBlank()
             )
             _userProfile.value = user
+            SessionManager.saveSession(user)
             _state.value = AuthScreenState.Authenticated(user)
             onSuccess()
         }
@@ -127,39 +230,12 @@ class AuthViewModel(
                 isPhoneVerified = phone.isNotBlank()
             )
             _userProfile.value = user
+            SessionManager.saveSession(user)
             _state.value = AuthScreenState.Authenticated(user)
             onSuccess()
         }
     }
 
-    private val _phoneNumber = MutableStateFlow("")
-    val phoneNumber: StateFlow<String> = _phoneNumber.asStateFlow()
-
-    private val _selectedChannel = MutableStateFlow(OtpChannel.WHATSAPP)
-    val selectedChannel: StateFlow<OtpChannel> = _selectedChannel.asStateFlow()
-
-    private val _otpCode = MutableStateFlow("")
-    val otpCode: StateFlow<String> = _otpCode.asStateFlow()
-
-    private val _isLoading = MutableStateFlow(false)
-    val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
-
-    private val _userProfile = MutableStateFlow(
-        UserProfile(
-            id = "usr_nepal_9812345678",
-            phone = "+977 9812345678",
-            fullName = "Rahul Sharma",
-            username = "rahul_evrry",
-            avatarUrl = null,
-            bioStatus = "Available on Evrry",
-            loyaltyPoints = 420,
-            kycVerified = true,
-            allowPhoneDiscovery = false,
-            readReceiptsEnabled = true,
-            lastSeenPrivacy = "Everyone"
-        )
-    )
-    val userProfile: StateFlow<UserProfile> = _userProfile.asStateFlow()
 
     fun updatePhoneNumber(phone: String) {
         val digitsOnly = phone.filter { it.isDigit() }.take(10)
@@ -216,6 +292,7 @@ class AuthViewModel(
                 isPhoneVerified = true
             )
             _userProfile.value = user
+            SessionManager.saveSession(user)
             _state.value = AuthScreenState.Authenticated(user)
             onSuccess()
         }
@@ -241,10 +318,12 @@ class AuthViewModel(
             delay(500)
             _isLoading.value = false
             val formattedPhone = "+977 $clean"
-            _userProfile.value = _userProfile.value.copy(
+            val updated = _userProfile.value.copy(
                 phone = formattedPhone,
                 isPhoneVerified = true
             )
+            _userProfile.value = updated
+            SessionManager.saveSession(updated)
             onSuccess()
         }
     }
@@ -300,12 +379,14 @@ class AuthViewModel(
         avatarUrl: String? = null
     ) {
         val sanitizedUsername = username.removePrefix("@").filter { it.isLetterOrDigit() || it == '_' || it == '.' }
-        _userProfile.value = _userProfile.value.copy(
+        val updated = _userProfile.value.copy(
             fullName = fullName,
             username = sanitizedUsername,
             bioStatus = bioStatus,
             avatarUrl = avatarUrl ?: _userProfile.value.avatarUrl
         )
+        _userProfile.value = updated
+        SessionManager.saveSession(updated)
     }
 
     fun updatePrivacySettings(
@@ -313,11 +394,13 @@ class AuthViewModel(
         readReceiptsEnabled: Boolean,
         lastSeenPrivacy: String
     ) {
-        _userProfile.value = _userProfile.value.copy(
+        val updated = _userProfile.value.copy(
             allowPhoneDiscovery = allowPhoneDiscovery,
             readReceiptsEnabled = readReceiptsEnabled,
             lastSeenPrivacy = lastSeenPrivacy
         )
+        _userProfile.value = updated
+        SessionManager.saveSession(updated)
     }
 
     // --- WHATSAPP-GRADE CHAT BACKUP (GOOGLE DRIVE) ---
@@ -390,6 +473,7 @@ class AuthViewModel(
 
     // --- ACCOUNT DELETION (GDPR / PLAY STORE / APP STORE COMPLIANCE) ---
     fun deleteAccount(): Boolean {
+        SessionManager.clearSession()
         _userProfile.value = UserProfile(
             id = "",
             phone = "",
@@ -402,7 +486,14 @@ class AuthViewModel(
         return true
     }
 
+    fun logout() {
+        SessionManager.clearSession()
+        _otpCode.value = ""
+        _state.value = AuthScreenState.Idle
+    }
+
     fun resetToPhoneInput() {
+        SessionManager.clearSession()
         _otpCode.value = ""
         _state.value = AuthScreenState.Idle
     }

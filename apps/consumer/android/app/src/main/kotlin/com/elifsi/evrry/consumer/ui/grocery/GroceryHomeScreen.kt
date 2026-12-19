@@ -1,23 +1,24 @@
 package com.elifsi.evrry.consumer.ui.grocery
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.ShoppingCart
@@ -26,12 +27,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -41,9 +42,10 @@ import com.elifsi.evrry.consumer.viewmodel.ExploreViewModel
 import com.elifsi.evrry.consumer.viewmodel.GroceryViewModel
 
 /**
- * Production Express Quick Mart & Supermarkets Grocery Home Screen
+ * Blinkit-Grade Grocery & Express Mart Screen
+ * Starts directly with the search bar at the top, followed by Bestsellers and Main Categories.
+ * Main category icons transition to dedicated sub-pages with filters and product listings.
  * Platform: Evrry Super App (Consumer Android)
- * Architecture: Dual Mode: 10-15 Min Express Quick Commerce + Physical Supermarket Stores
  * Elifsi Technologies Private Limited
  */
 @Composable
@@ -55,556 +57,340 @@ fun GroceryHomeScreen(
     onStoreClick: (GroceryStore) -> Unit = {}
 ) {
     val activeHub by groceryViewModel.activeHub.collectAsState()
-    val deliveryMode by groceryViewModel.deliveryMode.collectAsState()
-    val selectedCategory by groceryViewModel.selectedCategoryId.collectAsState()
-    val selectedSubCategory by groceryViewModel.selectedSubCategory.collectAsState()
     val searchQuery by groceryViewModel.searchQuery.collectAsState()
-    val storeSearchQuery by groceryViewModel.storeSearchQuery.collectAsState()
-    val storeFilterType by groceryViewModel.storeFilterType.collectAsState()
     val cart by exploreViewModel.cart.collectAsState()
 
-    val filteredProducts = remember(selectedCategory, selectedSubCategory, searchQuery) {
-        groceryViewModel.getFilteredProducts()
-    }
-    val filteredStores = remember(storeSearchQuery, storeFilterType) {
-        groceryViewModel.getStores()
+    // Sub-page navigation state: null = Main Blinkit categories view, non-null = dedicated category sub-page
+    var selectedCategoryForSubPage by remember { mutableStateOf<GroceryCategory?>(null) }
+    var selectedSubCategoryFilter by remember { mutableStateOf<String?>(null) }
+
+    val allProducts = remember { GroceryCatalogData.products }
+    val bestsellers = remember {
+        allProducts.filter { it.isBestseller || it.discountPercent > 10 }.take(8)
     }
 
-    val currentCategoryObj = remember(selectedCategory) {
-        GroceryCatalogData.categories.find { it.id == selectedCategory } ?: GroceryCatalogData.categories[0]
+    val searchResults = remember(searchQuery) {
+        if (searchQuery.isBlank()) emptyList()
+        else {
+            allProducts.filter {
+                it.title.contains(searchQuery, ignoreCase = true) ||
+                        it.brand.contains(searchQuery, ignoreCase = true) ||
+                        it.tags.any { tag -> tag.contains(searchQuery, ignoreCase = true) } ||
+                        (it.titleNe?.contains(searchQuery) ?: false)
+            }
+        }
     }
 
-    val cartItemIds = remember(cart.items) { cart.items.map { it.item.id }.toSet() }
-    val impulseItems = remember(cartItemIds) { groceryViewModel.getImpulseAdditions(cartItemIds) }
+    val currentSubPageProducts = remember(selectedCategoryForSubPage, selectedSubCategoryFilter) {
+        val cat = selectedCategoryForSubPage ?: return@remember emptyList<GroceryProduct>()
+        val catProducts = allProducts.filter { it.categoryId == cat.id }
+        if (selectedSubCategoryFilter == null || selectedSubCategoryFilter == "All") {
+            catProducts
+        } else {
+            catProducts.filter { it.subCategory.equals(selectedSubCategoryFilter, ignoreCase = true) }
+        }
+    }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFFF9FBFF))
+            .background(Color(0xFFF8FAFC))
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            // 1. PINNED TOP BAR (In-app back with iOS parity + 10-15m ETA badge)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable { onBack() }
-                        .padding(horizontal = 8.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
-                        tint = EvrryDarkCharcoal,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Text(
-                        text = "Back",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = EvrryDarkCharcoal
-                    )
-                }
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Surface(
-                        color = Color(0xFFECFDF5),
-                        shape = RoundedCornerShape(12.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFA7F3D0))
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Text("⚡", fontSize = 11.sp)
-                            Text(
-                                text = "${activeHub.etaMinutes} min",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFF047857)
-                            )
-                        }
-                    }
-
-                    // Top-Right Cart Icon Button with Badge
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .background(Color.White)
-                            .border(1.dp, EvrrySubtleBorder, CircleShape)
-                            .clickable { onNavigateToCart() },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.ShoppingCart,
-                            contentDescription = "Cart",
-                            tint = if (cart.itemCount > 0) EvrryPrimaryBlue else EvrryDarkCharcoal,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        if (cart.itemCount > 0) {
-                            Surface(
-                                color = EvrryPrimaryBlue,
-                                shape = CircleShape,
-                                modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .offset(x = 2.dp, y = (-2).dp)
-                                    .size(18.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Text(
-                                        text = if (cart.itemCount > 99) "99+" else "${cart.itemCount}",
-                                        color = Color.White,
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        lineHeight = 10.sp
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // DUAL-MODE FULFILLMENT SELECTOR: Express Dark Store vs. Supermarket Stores
-            Surface(
-                color = Color(0xFFF1F5F9),
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(3.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    // Express 10m Mart Pill
-                    Surface(
-                        color = if (deliveryMode == GroceryDeliveryMode.EXPRESS_DARKSTORE) Color(0xFF047857) else Color.Transparent,
-                        shape = RoundedCornerShape(9.dp),
-                        modifier = Modifier
-                            .weight(1f)
-                            .clickable { groceryViewModel.setDeliveryMode(GroceryDeliveryMode.EXPRESS_DARKSTORE) }
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(vertical = 8.dp),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("⚡", fontSize = 12.sp)
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = "10m Express Mart",
-                                fontSize = 12.sp,
-                                fontWeight = if (deliveryMode == GroceryDeliveryMode.EXPRESS_DARKSTORE) FontWeight.Bold else FontWeight.Medium,
-                                color = if (deliveryMode == GroceryDeliveryMode.EXPRESS_DARKSTORE) Color.White else EvrryMutedText
-                            )
-                        }
-                    }
-
-                    // Physical Supermarket Stores Pill
-                    Surface(
-                        color = if (deliveryMode == GroceryDeliveryMode.GROCERY_STORES) Color(0xFF047857) else Color.Transparent,
-                        shape = RoundedCornerShape(9.dp),
-                        modifier = Modifier
-                            .weight(1f)
-                            .clickable { groceryViewModel.setDeliveryMode(GroceryDeliveryMode.GROCERY_STORES) }
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(vertical = 8.dp),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("🏪", fontSize = 12.sp)
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = "Supermarket Stores",
-                                fontSize = 12.sp,
-                                fontWeight = if (deliveryMode == GroceryDeliveryMode.GROCERY_STORES) FontWeight.Bold else FontWeight.Medium,
-                                color = if (deliveryMode == GroceryDeliveryMode.GROCERY_STORES) Color.White else EvrryMutedText
-                            )
-                        }
-                    }
-                }
-            }
-
-            if (deliveryMode == GroceryDeliveryMode.GROCERY_STORES) {
-                // SUPERMARKET STORES DIRECTORY
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp)
-                ) {
-                    Text(
-                        text = "Partner Supermarkets",
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.Black,
-                        color = EvrryDarkCharcoal,
-                        letterSpacing = (-0.5).sp
-                    )
-                    Text(
-                        text = "Shop from Bhatbhateni, Big Mart & local Kathmandu grocery stores",
-                        fontSize = 12.sp,
-                        color = EvrryMutedText
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(6.dp))
-
-                // Search input for Stores & In-Store SKUs
+            // 1. TOP HEADER & SEARCH BAR (Blinkit-Grade)
+            if (selectedCategoryForSubPage == null) {
+                // Blinkit Yellow Top Bar & Search
                 Surface(
-                    color = Color.White,
-                    shape = RoundedCornerShape(14.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, EvrrySubtleBorder),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
+                    color = Color(0xFFFEF08A),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .statusBarsPadding()
+                            .padding(horizontal = 14.dp, vertical = 10.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Search,
-                            contentDescription = "Search Stores",
-                            tint = EvrryMutedText,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Box(modifier = Modifier.weight(1f)) {
-                            if (storeSearchQuery.isEmpty()) {
-                                Text(
-                                    text = "Search stores (Bhatbhateni, Big Mart, Kirana)...",
-                                    fontSize = 12.sp,
-                                    color = EvrryMutedText
-                                )
-                            }
-                            androidx.compose.foundation.text.BasicTextField(
-                                value = storeSearchQuery,
-                                onValueChange = { groceryViewModel.setStoreSearchQuery(it) },
-                                textStyle = androidx.compose.ui.text.TextStyle(
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = EvrryDarkCharcoal
-                                ),
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-                        if (storeSearchQuery.isNotEmpty()) {
-                            Icon(
-                                imageVector = Icons.Default.Clear,
-                                contentDescription = "Clear",
-                                tint = EvrryMutedText,
-                                modifier = Modifier
-                                    .size(16.dp)
-                                    .clickable { groceryViewModel.setStoreSearchQuery("") }
-                            )
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                // Store Filter Chips
-                val storeFilterOptions = listOf("All", "Supermarkets", "Daily Marts", "Organic & Farm", "Local Kirana")
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    storeFilterOptions.forEach { filterName ->
-                        val isSelected = storeFilterType == filterName
-                        Surface(
-                            color = if (isSelected) Color(0xFF047857) else Color.White,
-                            shape = RoundedCornerShape(20.dp),
-                            border = androidx.compose.foundation.BorderStroke(
-                                1.dp,
-                                if (isSelected) Color(0xFF047857) else EvrrySubtleBorder
-                            ),
-                            modifier = Modifier.clickable {
-                                groceryViewModel.setStoreFilterType(filterName)
-                            }
-                        ) {
-                            Text(
-                                text = filterName,
-                                fontSize = 11.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isSelected) Color.White else EvrryDarkCharcoal,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                            )
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(6.dp))
-
-                // Store List
-                LazyColumn(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    contentPadding = PaddingValues(top = 4.dp, bottom = if (cart.itemCount > 0) 90.dp else 24.dp)
-                ) {
-                    // Promotional Banner for Supermarket Marketplace
-                    item {
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = Color.Transparent,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .background(
-                                        Brush.horizontalGradient(
-                                            listOf(Color(0xFF1E3A8A), Color(0xFF2563EB))
-                                        )
-                                    )
-                                    .padding(14.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Surface(
-                                            color = Color.White.copy(alpha = 0.2f),
-                                            shape = RoundedCornerShape(20.dp)
-                                        ) {
-                                            Text(
-                                                text = "🏪 PHYSICAL SUPERMARKET NETWORK",
-                                                fontSize = 9.sp,
-                                                fontWeight = FontWeight.Black,
-                                                color = Color.White,
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                            )
-                                        }
-                                        Spacer(modifier = Modifier.height(4.dp))
-                                        Text(
-                                            text = "Bhatbhateni & Big Mart",
-                                            fontSize = 15.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color.White
-                                        )
-                                        Text(
-                                            text = "Doorstep fulfillment from real retail store shelves in 25-45 mins",
-                                            fontSize = 11.sp,
-                                            color = Color.White.copy(alpha = 0.85f)
-                                        )
-                                    }
-                                    Text("🛒", fontSize = 36.sp)
-                                }
-                            }
-                        }
-                    }
-
-                    item {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = "Available Stores near you (${filteredStores.size})",
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = EvrryDarkCharcoal
-                            )
-                            Text(
-                                text = "Delivery: 20-45 mins",
-                                fontSize = 11.sp,
-                                color = Color(0xFF047857),
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                    }
-
-                    if (filteredStores.isEmpty()) {
-                        item {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 40.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text("🏪", fontSize = 40.sp)
-                                    Spacer(modifier = Modifier.height(8.dp))
+                            Column {
+                                Text(
+                                    text = "Blinkit in",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = EvrryDarkCharcoal
+                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
                                     Text(
-                                        text = "No partner stores match your search",
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Bold,
+                                        text = "8 minutes",
+                                        fontSize = 22.sp,
+                                        fontWeight = FontWeight.Black,
                                         color = EvrryDarkCharcoal
                                     )
-                                    Text(
-                                        text = "Try clearing filters or search term",
-                                        fontSize = 12.sp,
-                                        color = EvrryMutedText
-                                    )
+                                    Surface(
+                                        color = Color(0xFFE0F2FE),
+                                        shape = RoundedCornerShape(6.dp)
+                                    ) {
+                                        Text(
+                                            text = "⚡ 1 km away",
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFF0369A1),
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = "Jhamsikhel, Lalitpur ▾",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color(0xFF334155),
+                                    modifier = Modifier.padding(top = 2.dp)
+                                )
+                            }
+
+                            // Top-Right Cart Icon Button with Badge
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.White)
+                                    .border(1.dp, Color(0xFFCBD5E1), CircleShape)
+                                    .clickable { onNavigateToCart() },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.ShoppingCart,
+                                    contentDescription = "Cart",
+                                    tint = if (cart.itemCount > 0) Color(0xFF047857) else EvrryDarkCharcoal,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                if (cart.itemCount > 0) {
+                                    Surface(
+                                        color = Color(0xFF047857),
+                                        shape = CircleShape,
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .offset(x = 2.dp, y = (-2).dp)
+                                            .size(18.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Text(
+                                                text = if (cart.itemCount > 99) "99+" else "${cart.itemCount}",
+                                                color = Color.White,
+                                                fontSize = 9.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
-                    } else {
-                        items(filteredStores, key = { it.id }) { store ->
-                            GroceryStoreCard(
-                                store = store,
-                                onClick = { onStoreClick(store) }
-                            )
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        // Search Input Box with Mic Icon
+                        Surface(
+                            color = Color.White,
+                            shape = RoundedCornerShape(14.dp),
+                            shadowElevation = 2.dp,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Search,
+                                    contentDescription = "Search",
+                                    tint = EvrryMutedText,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Box(modifier = Modifier.weight(1f)) {
+                                    if (searchQuery.isEmpty()) {
+                                        Text(
+                                            text = "Search \"milk, bread, wai wai, eggs...\"",
+                                            fontSize = 13.sp,
+                                            color = EvrryMutedText
+                                        )
+                                    }
+                                    androidx.compose.foundation.text.BasicTextField(
+                                        value = searchQuery,
+                                        onValueChange = { groceryViewModel.setSearchQuery(it) },
+                                        textStyle = androidx.compose.ui.text.TextStyle(
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = EvrryDarkCharcoal
+                                        ),
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+                                if (searchQuery.isNotEmpty()) {
+                                    Icon(
+                                        imageVector = Icons.Default.Clear,
+                                        contentDescription = "Clear",
+                                        tint = EvrryMutedText,
+                                        modifier = Modifier
+                                            .size(16.dp)
+                                            .clickable { groceryViewModel.setSearchQuery("") }
+                                    )
+                                } else {
+                                    Text("🎙️", fontSize = 16.sp)
+                                }
+                            }
                         }
                     }
                 }
             } else {
-                // 2. LOCATION & TITLE
-                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text("📍", fontSize = 13.sp)
-                        Text(
-                            text = activeHub.name,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF047857)
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = "Groceries & Essentials",
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Black,
-                        color = EvrryDarkCharcoal,
-                        letterSpacing = (-0.5).sp
-                    )
-                    Text(
-                        text = "Fresh dairy, produce & daily staples delivered in minutes",
-                        fontSize = 12.sp,
-                        color = EvrryMutedText
-                    )
-                }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // 3. SEARCH INPUT (Quick Mart SearchFragment pattern)
-            Surface(
-                color = Color.White,
-                shape = RoundedCornerShape(14.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, EvrrySubtleBorder),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                // Category Sub-Page Top Header (Blinkit Parity)
+                Surface(
+                    color = Color.White,
+                    shadowElevation = 1.dp,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Search,
-                        contentDescription = "Search",
-                        tint = EvrryMutedText,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Box(modifier = Modifier.weight(1f)) {
-                        if (searchQuery.isEmpty()) {
-                            Text(
-                                text = "Search milk, eggs, wai wai, atta, veggies...",
-                                fontSize = 12.sp,
-                                color = EvrryMutedText
-                            )
-                        }
-                        androidx.compose.foundation.text.BasicTextField(
-                            value = searchQuery,
-                            onValueChange = { groceryViewModel.setSearchQuery(it) },
-                            textStyle = androidx.compose.ui.text.TextStyle(
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = EvrryDarkCharcoal
-                            ),
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                    if (searchQuery.isNotEmpty()) {
-                        Icon(
-                            imageVector = Icons.Default.Clear,
-                            contentDescription = "Clear",
-                            tint = EvrryMutedText,
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .statusBarsPadding()
+                    ) {
+                        Row(
                             modifier = Modifier
-                                .size(16.dp)
-                                .clickable { groceryViewModel.setSearchQuery("") }
-                        )
+                                .fillMaxWidth()
+                                .padding(horizontal = 8.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                IconButton(
+                                    onClick = {
+                                        selectedCategoryForSubPage = null
+                                        selectedSubCategoryFilter = null
+                                    }
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                        contentDescription = "Back",
+                                        tint = EvrryDarkCharcoal
+                                    )
+                                }
+                                Column {
+                                    Text(
+                                        text = selectedCategoryForSubPage!!.name,
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = EvrryDarkCharcoal
+                                    )
+                                    Text(
+                                        text = "Delivering to : Jhamsikhel ▾",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Color(0xFF047857)
+                                    )
+                                }
+                            }
+
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                IconButton(onClick = { /* Search */ }) {
+                                    Icon(
+                                        imageVector = Icons.Default.Search,
+                                        contentDescription = "Search",
+                                        tint = EvrryDarkCharcoal,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(0xFFF1F5F9))
+                                        .clickable { onNavigateToCart() },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.ShoppingCart,
+                                        contentDescription = "Cart",
+                                        tint = if (cart.itemCount > 0) Color(0xFF047857) else EvrryDarkCharcoal,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        // Top Filter Chips Bar (Filters ▾, Sort ▾, Type ▾)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                                .padding(horizontal = 14.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            listOf("Filters ▾", "Sort ▾", "Type ▾", "In Stock").forEach { filterLabel ->
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = Color(0xFFF8FAFC),
+                                    border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+                                ) {
+                                    Text(
+                                        text = filterLabel,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = EvrryDarkCharcoal,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
-
+            // 2. MAIN BODY: LIVE SEARCH OR CATEGORY SUB-PAGE OR BLINKIT HOME
             if (searchQuery.isNotEmpty()) {
-                // SEARCH RESULTS MODE (Full-width 2-column grid across entire catalog)
+                // LIVE SEARCH RESULTS VIEW
                 Column(
                     modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
+                        .fillMaxSize()
+                        .padding(horizontal = 14.dp)
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Search results for \"$searchQuery\"",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = EvrryDarkCharcoal
-                        )
-                        Text(
-                            text = "${filteredProducts.size} items",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = EvrryMutedText
-                        )
-                    }
+                    Text(
+                        text = "Search results for \"$searchQuery\" (${searchResults.size})",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = EvrryDarkCharcoal,
+                        modifier = Modifier.padding(vertical = 10.dp)
+                    )
 
-                    if (filteredProducts.isEmpty()) {
+                    if (searchResults.isEmpty()) {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(vertical = 40.dp),
+                                .padding(vertical = 60.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text("🔍", fontSize = 42.sp)
                                 Spacer(modifier = Modifier.height(10.dp))
                                 Text(
-                                    text = "No products found matching \"$searchQuery\"",
+                                    text = "No products found for \"$searchQuery\"",
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = EvrryDarkCharcoal
                                 )
-                                Spacer(modifier = Modifier.height(4.dp))
                                 Text(
-                                    text = "Try searching for milk, eggs, wai wai, atta, or fruits",
+                                    text = "Try searching milk, bread, wai wai, eggs, or apples",
                                     fontSize = 12.sp,
                                     color = EvrryMutedText
                                 )
@@ -616,9 +402,149 @@ fun GroceryHomeScreen(
                             modifier = Modifier.fillMaxSize(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp),
-                            contentPadding = PaddingValues(bottom = if (cart.itemCount > 0) 90.dp else 24.dp)
+                            contentPadding = PaddingValues(bottom = if (cart.itemCount > 0) 100.dp else 24.dp)
                         ) {
-                            items(filteredProducts, key = { it.id }) { product ->
+                            items(searchResults, key = { it.id }) { product ->
+                                GroceryProductCard(
+                                    product = product,
+                                    activeHub = activeHub,
+                                    exploreViewModel = exploreViewModel,
+                                    groceryViewModel = groceryViewModel
+                                )
+                            }
+                        }
+                    }
+                }
+            } else if (selectedCategoryForSubPage != null) {
+                // DEDICATED CATEGORY SUB-PAGE (Blinkit Parity: Left Subcategory Sidebar + Right 2-Column Product Grid)
+                val cat = selectedCategoryForSubPage!!
+                Row(modifier = Modifier.fillMaxSize()) {
+                    // Left Vertical Subcategory Sidebar
+                    Column(
+                        modifier = Modifier
+                            .width(82.dp)
+                            .fillMaxHeight()
+                            .background(Color.White)
+                            .border(BorderStroke(0.5.dp, Color(0xFFE2E8F0)))
+                            .verticalScroll(rememberScrollState()),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        cat.subcategories.forEach { subCat ->
+                            val isSelected = (selectedSubCategoryFilter == subCat) || (subCat == "All" && selectedSubCategoryFilter == null)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { selectedSubCategoryFilter = subCat },
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                // Green active indicator bar
+                                Box(
+                                    modifier = Modifier
+                                        .width(3.dp)
+                                        .height(48.dp)
+                                        .background(if (isSelected) Color(0xFF047857) else Color.Transparent)
+                                )
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(vertical = 4.dp, horizontal = 2.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = if (isSelected) Color(0xFFECFDF5) else Color(0xFFF1F5F9),
+                                        border = BorderStroke(1.dp, if (isSelected) Color(0xFFA7F3D0) else Color.Transparent),
+                                        modifier = Modifier.size(44.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Text(
+                                                text = when (subCat) {
+                                                    "All" -> "🧺"
+                                                    "Milk" -> "🥛"
+                                                    "Curd & Yogurt" -> "🥣"
+                                                    "Paneer & Tofu" -> "🧈"
+                                                    "Butter & Ghee" -> "🧈"
+                                                    "Eggs & Bread" -> "🥚"
+                                                    "Daily Veggies" -> "🥕"
+                                                    "Leafy Greens" -> "🥬"
+                                                    "Potatoes & Onions" -> "🥔"
+                                                    "Fresh Fruits" -> "🍎"
+                                                    "Chips & Crisps" -> "🥔"
+                                                    "Biscuits & Cookies" -> "🍪"
+                                                    "Wai Wai & Chowchow" -> "🍜"
+                                                    "Soft Drinks" -> "🥤"
+                                                    else -> "📦"
+                                                },
+                                                fontSize = 18.sp
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        text = subCat,
+                                        fontSize = 9.5.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (isSelected) Color(0xFF047857) else EvrryMutedText,
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 2,
+                                        lineHeight = 11.sp
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(100.dp))
+                    }
+
+                    // Right Content Area: Green Banner + 2-Column Product Grid
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .background(Color(0xFFF9FBFC))
+                    ) {
+                        // Green Seasonal Banner (Blinkit Parity)
+                        Surface(
+                            color = Color(0xFFDCFCE7),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 8.dp, vertical = 6.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Fresh ${cat.name}",
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = EvrryDarkCharcoal
+                                    )
+                                    Text(
+                                        text = "Nutritional goodness in every bite",
+                                        fontSize = 10.sp,
+                                        color = Color(0xFF15803D)
+                                    )
+                                }
+                                Text(cat.emoji, fontSize = 22.sp)
+                            }
+                        }
+
+                        // 2-Column Product Grid
+                        LazyVerticalGrid(
+                            columns = GridCells.Fixed(2),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            contentPadding = PaddingValues(top = 2.dp, bottom = if (cart.itemCount > 0) 100.dp else 24.dp)
+                        ) {
+                            items(currentSubPageProducts, key = { it.id }) { product ->
                                 GroceryProductCard(
                                     product = product,
                                     activeHub = activeHub,
@@ -630,336 +556,147 @@ fun GroceryHomeScreen(
                     }
                 }
             } else {
-                // BLINKIT SIGNATURE DUAL-PANE PLP ARCHITECTURE
-                // Left Pane: Vertical Category Sidebar / Rail (82dp)
-                // Right Pane: Sticky Subcategory Chips + 2-Column Product Grid
-                Row(
+                // BLINKIT HOME VIEW: Bestsellers 2x3 Collage Grid + Express Products
+                LazyColumn(
                     modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
+                        .fillMaxSize()
+                        .padding(horizontal = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    contentPadding = PaddingValues(top = 10.dp, bottom = if (cart.itemCount > 0) 100.dp else 32.dp)
                 ) {
-                    // 1. LEFT CATEGORY SIDEBAR RAIL
-                    Surface(
-                        color = Color(0xFFF8FAFC),
-                        modifier = Modifier
-                            .width(82.dp)
-                            .fillMaxHeight(),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, EvrrySubtleBorder)
-                    ) {
-                        LazyColumn(
-                            modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(
-                                top = 2.dp,
-                                bottom = if (cart.itemCount > 0) 90.dp else 24.dp
-                            )
+                    // Quick Category Strip (All, Winter, Electronics, Beauty, Gifting...)
+                    item {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            items(GroceryCatalogData.categories, key = { it.id }) { cat ->
-                                val isSelected = selectedCategory == cat.id
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable { groceryViewModel.selectCategory(cat.id) }
-                                        .background(if (isSelected) Color.White else Color.Transparent)
-                                        .padding(vertical = 8.dp, horizontal = 2.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    // Blinkit Left Active Green Indicator Strip
-                                    Box(
-                                        modifier = Modifier
-                                            .width(3.5.dp)
-                                            .height(34.dp)
-                                            .clip(RoundedCornerShape(topEnd = 3.dp, bottomEnd = 3.dp))
-                                            .background(if (isSelected) Color(0xFF047857) else Color.Transparent)
-                                    )
-
-                                    Spacer(modifier = Modifier.width(3.dp))
-
-                                    Column(
-                                        modifier = Modifier.weight(1f),
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Surface(
-                                            shape = CircleShape,
-                                            color = if (isSelected) Color(0xFFECFDF5) else Color.White,
-                                            border = androidx.compose.foundation.BorderStroke(
-                                                1.dp,
-                                                if (isSelected) Color(0xFFA7F3D0) else EvrrySubtleBorder
-                                            ),
-                                            modifier = Modifier.size(42.dp)
-                                        ) {
-                                            Box(contentAlignment = Alignment.Center) {
-                                                Text(cat.emoji, fontSize = 20.sp)
-                                            }
+                            val quickCats = listOf(
+                                "All" to "🛍️",
+                                "Veggies" to "🥦",
+                                "Snacks" to "🥨",
+                                "Dairy" to "🥛",
+                                "Noodles" to "🍜",
+                                "Staples" to "🍚",
+                                "Drinks" to "🧃"
+                            )
+                            quickCats.forEach { (name, icon) ->
+                                Surface(
+                                    shape = RoundedCornerShape(20.dp),
+                                    color = if (name == "All") Color(0xFF0F172A) else Color.White,
+                                    border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                                    modifier = Modifier.clickable {
+                                        val matched = GroceryCatalogData.categories.find { it.name.contains(name, ignoreCase = true) }
+                                        if (matched != null) {
+                                            selectedCategoryForSubPage = matched
+                                            selectedSubCategoryFilter = null
                                         }
-
+                                    }
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Text(icon, fontSize = 12.sp)
                                         Text(
-                                            text = cat.name,
-                                            fontSize = 9.5.sp,
-                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                            color = if (isSelected) Color(0xFF047857) else EvrryDarkCharcoal,
-                                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis,
-                                            lineHeight = 11.sp
+                                            text = name,
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (name == "All") Color.White else EvrryDarkCharcoal
                                         )
                                     }
                                 }
-
-                                HorizontalDivider(
-                                    color = EvrrySubtleBorder.copy(alpha = 0.4f),
-                                    thickness = 0.5.dp
-                                )
                             }
                         }
                     }
 
-                    // 2. RIGHT PRODUCT LISTING PANE
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .padding(horizontal = 8.dp)
-                    ) {
-                        // Sticky Subcategory Chips
-                        if (currentCategoryObj.subcategories.isNotEmpty()) {
+                    // 1. BESTSELLERS 2x3 COLLAGE GRID (Blinkit Parity)
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 4.dp)
-                                    .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                currentCategoryObj.subcategories.forEach { subCat ->
-                                    val isSubSelected = selectedSubCategory == subCat
-                                    Surface(
-                                        color = if (isSubSelected) Color(0xFFECFDF5) else Color.White,
-                                        shape = RoundedCornerShape(16.dp),
-                                        border = androidx.compose.foundation.BorderStroke(
-                                            1.dp,
-                                            if (isSubSelected) Color(0xFF10B981) else EvrrySubtleBorder
-                                        ),
-                                        modifier = Modifier.clickable { groceryViewModel.selectSubCategory(subCat) }
+                                Text(
+                                    text = "Bestsellers",
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = EvrryDarkCharcoal
+                                )
+                                Text(
+                                    text = "⚡ 8 mins",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFF047857)
+                                )
+                            }
+
+                            // 2 Rows of 3 Collage Cards (6 categories total)
+                            val cats = GroceryCatalogData.categories
+                            val collageItems = listOf(
+                                Triple(cats.getOrNull(1) ?: cats[0], "+135 more", "Vegetables & Fruits"),
+                                Triple(cats.getOrNull(2) ?: cats[0], "+343 more", "Chips & Namkeen"),
+                                Triple(cats.getOrNull(0) ?: cats[0], "+152 more", "Bakery & Biscuits"),
+                                Triple(cats.getOrNull(4) ?: cats[0], "+124 more", "Oil, Ghee & Masala"),
+                                Triple(cats.getOrNull(3) ?: cats[0], "+175 more", "Sweets & Chocolates"),
+                                Triple(cats.getOrNull(5) ?: cats[0], "+11 more", "Dairy & Bread")
+                            )
+
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                collageItems.chunked(3).forEach { chunk ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        Text(
-                                            text = subCat,
-                                            fontSize = 11.sp,
-                                            fontWeight = if (isSubSelected) FontWeight.Bold else FontWeight.Normal,
-                                            color = if (isSubSelected) Color(0xFF047857) else EvrryDarkCharcoal,
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                                        )
+                                        chunk.forEach { (cat, moreCount, label) ->
+                                            BlinkitCategoryCollageCard(
+                                                category = cat,
+                                                displayLabel = label,
+                                                moreCountText = moreCount,
+                                                sampleImages = GroceryCatalogData.getSampleImagesForCategory(cat.id),
+                                                onClick = {
+                                                    selectedCategoryForSubPage = cat
+                                                    selectedSubCategoryFilter = null
+                                                },
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                        }
+                                        if (chunk.size < 3) {
+                                            for (i in 0 until (3 - chunk.size)) {
+                                                Spacer(modifier = Modifier.weight(1f))
+                                            }
+                                        }
                                     }
                                 }
                             }
                         }
+                    }
 
-                        // Aisle Header & ETA
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 4.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+                    // 2. GROCERY & KITCHEN SECTION
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text(
-                                text = "${currentCategoryObj.name} (${filteredProducts.size})",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
+                                text = "Grocery & Kitchen",
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Black,
                                 color = EvrryDarkCharcoal
                             )
-                            Text(
-                                text = "⚡ 10-12m dispatch",
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFF047857)
-                            )
-                        }
 
-                        if (filteredProducts.isEmpty()) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(vertical = 40.dp),
-                                contentAlignment = Alignment.Center
+                            LazyRow(
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.fillMaxWidth()
                             ) {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text("🛍️", fontSize = 36.sp)
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    Text(
-                                        text = "No products in this subcategory",
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = EvrryDarkCharcoal
-                                    )
-                                    Text(
-                                        text = "Select 'All' or browse another aisle",
-                                        fontSize = 11.sp,
-                                        color = EvrryMutedText
-                                    )
-                                }
-                            }
-                        } else {
-                            LazyVerticalGrid(
-                                columns = GridCells.Fixed(2),
-                                modifier = Modifier.fillMaxSize(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                                contentPadding = PaddingValues(
-                                    top = 2.dp,
-                                    bottom = if (cart.itemCount > 0) 90.dp else 24.dp
-                                )
-                            ) {
-                                items(filteredProducts, key = { it.id }) { product ->
-                                    GroceryProductCard(
-                                        product = product,
-                                        activeHub = activeHub,
-                                        exploreViewModel = exploreViewModel,
-                                        groceryViewModel = groceryViewModel
-                                    )
-                                }
-
-                                // 4B. DID YOU FORGET ANYTHING? (Pre-checkout impulse additions)
-                                if (impulseItems.isNotEmpty()) {
-                                    item(span = { GridItemSpan(2) }) {
-                                        Column(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(top = 10.dp, bottom = 4.dp)
-                                        ) {
-                                            Row(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(bottom = 6.dp),
-                                                horizontalArrangement = Arrangement.SpaceBetween,
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Text(
-                                                    text = "DID YOU FORGET ANYTHING? ⚡",
-                                                    fontSize = 10.sp,
-                                                    fontWeight = FontWeight.Black,
-                                                    color = EvrryMutedText,
-                                                    letterSpacing = 0.5.sp
-                                                )
-                                                Text(
-                                                    text = "Quick Add",
-                                                    fontSize = 10.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = Color(0xFF047857)
-                                                )
-                                            }
-
-                                            Row(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .horizontalScroll(rememberScrollState()),
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                            ) {
-                                                impulseItems.forEach { item ->
-                                                    val impulseCatalogItem = CatalogItem(
-                                                        id = item.id,
-                                                        vertical = "grocery",
-                                                        title = item.title,
-                                                        subtitle = "${item.packSize} • ${item.brand}",
-                                                        priceNpr = item.priceNpr,
-                                                        originalPriceNpr = item.mrpNpr,
-                                                        vendorName = activeHub.name,
-                                                        vendorId = activeHub.id,
-                                                        rating = 4.9,
-                                                        etaMinutes = activeHub.etaMinutes,
-                                                        tags = item.tags
-                                                    )
-                                                    Surface(
-                                                        color = Color.White,
-                                                        shape = RoundedCornerShape(12.dp),
-                                                        modifier = Modifier
-                                                            .width(130.dp)
-                                                            .border(1.dp, EvrrySubtleBorder, RoundedCornerShape(12.dp))
-                                                    ) {
-                                                        Column(
-                                                            modifier = Modifier.padding(8.dp),
-                                                            verticalArrangement = Arrangement.spacedBy(3.dp)
-                                                        ) {
-                                                            Box(
-                                                                modifier = Modifier
-                                                                    .fillMaxWidth()
-                                                                    .height(54.dp)
-                                                                    .clip(RoundedCornerShape(8.dp))
-                                                                    .background(Color(0xFFF1F5F9)),
-                                                                contentAlignment = Alignment.Center
-                                                            ) {
-                                                                if (!item.imageUrl.isNullOrBlank()) {
-                                                                    AsyncImage(
-                                                                        model = if (item.imageUrl.startsWith("http")) item.imageUrl else "https://vsdkaijsiuzommgqibse.supabase.co/storage/v1/object/public/catalog/${item.imageUrl}",
-                                                                        contentDescription = item.title,
-                                                                        modifier = Modifier.fillMaxSize().padding(2.dp),
-                                                                        contentScale = ContentScale.Fit
-                                                                    )
-                                                                } else {
-                                                                    Text(
-                                                                        text = when (item.categoryId) {
-                                                                            "dairy" -> "🥛"
-                                                                            "produce" -> "🥦"
-                                                                            "instant" -> "🍜"
-                                                                            "personal" -> "🧴"
-                                                                            "bakery" -> "🍞"
-                                                                            else -> "🛍️"
-                                                                        },
-                                                                        fontSize = 24.sp
-                                                                    )
-                                                                }
-                                                            }
-                                                            Text(
-                                                                text = item.packSize,
-                                                                fontSize = 9.sp,
-                                                                fontWeight = FontWeight.Bold,
-                                                                color = EvrryMutedText
-                                                            )
-                                                            Text(
-                                                                text = item.title,
-                                                                fontSize = 11.sp,
-                                                                fontWeight = FontWeight.Bold,
-                                                                color = EvrryDarkCharcoal,
-                                                                maxLines = 1,
-                                                                overflow = TextOverflow.Ellipsis
-                                                            )
-                                                            Row(
-                                                                modifier = Modifier.fillMaxWidth(),
-                                                                horizontalArrangement = Arrangement.SpaceBetween,
-                                                                verticalAlignment = Alignment.CenterVertically
-                                                            ) {
-                                                                Text(
-                                                                    text = "Rs ${item.priceNpr.toInt()}",
-                                                                    fontSize = 11.sp,
-                                                                    fontWeight = FontWeight.Black,
-                                                                    color = EvrryDarkCharcoal
-                                                                )
-                                                                Surface(
-                                                                    color = Color.White,
-                                                                    shape = RoundedCornerShape(6.dp),
-                                                                    modifier = Modifier
-                                                                        .clickable {
-                                                                            if (exploreViewModel.hasConflict(activeHub.id, "grocery")) {
-                                                                                exploreViewModel.clearAndAdd(impulseCatalogItem)
-                                                                            } else {
-                                                                                exploreViewModel.addToCart(impulseCatalogItem)
-                                                                            }
-                                                                        }
-                                                                        .border(1.dp, Color(0xFF047857), RoundedCornerShape(6.dp))
-                                                                ) {
-                                                                    Text(
-                                                                        text = "+ ADD",
-                                                                        fontSize = 9.sp,
-                                                                        fontWeight = FontWeight.Black,
-                                                                        color = Color(0xFF047857),
-                                                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
-                                                                    )
-                                                                }
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
+                                items(bestsellers, key = { it.id }) { product ->
+                                    Box(modifier = Modifier.width(160.dp)) {
+                                        GroceryProductCard(
+                                            product = product,
+                                            activeHub = activeHub,
+                                            exploreViewModel = exploreViewModel,
+                                            groceryViewModel = groceryViewModel
+                                        )
                                     }
                                 }
                             }
@@ -968,22 +705,21 @@ fun GroceryHomeScreen(
                 }
             }
         }
-    }
 
-    // 5. PERSISTENT FLOATING BASKET & FREE DELIVERY NUDGE (Express Commerce Standard)
-    if (cart.itemCount > 0) {
+        // 3. PERSISTENT FLOATING BASKET & FREE DELIVERY NUDGE
+        if (cart.itemCount > 0) {
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .padding(16.dp),
+                    .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                // FREE DELIVERY PROGRESS BAR
+                // Free delivery progress bar
                 Surface(
                     color = Color.White,
                     shape = RoundedCornerShape(12.dp),
-                    shadowElevation = 4.dp,
+                    shadowElevation = 3.dp,
                     modifier = Modifier
                         .fillMaxWidth()
                         .border(1.dp, Color(0xFFD1FAE5), RoundedCornerShape(12.dp))
@@ -1048,7 +784,7 @@ fun GroceryHomeScreen(
                     modifier = Modifier.fillMaxWidth(),
                     color = Color(0xFF047857),
                     shape = RoundedCornerShape(16.dp),
-                    shadowElevation = 8.dp
+                    shadowElevation = 6.dp
                 ) {
                     Row(
                         modifier = Modifier
@@ -1118,8 +854,6 @@ fun GroceryHomeScreen(
 
 /**
  * Express Quick Mart Single-Card Grocery Product Card
- * Features inline variant pills (e.g., 500 ml / 1 Litre or 6 Pcs / Crate of 30)
- * avoiding catalog card duplication and updating price/cart mapping dynamically.
  */
 @Composable
 fun GroceryProductCard(
@@ -1171,7 +905,7 @@ fun GroceryProductCard(
         Column(
             modifier = Modifier.padding(10.dp)
         ) {
-            // Product Thumbnail Placeholder / Image
+            // Product Thumbnail
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1180,30 +914,15 @@ fun GroceryProductCard(
                     .background(Color(0xFFF1F5F9)),
                 contentAlignment = Alignment.Center
             ) {
-                if (!product.imageUrl.isNullOrBlank()) {
-                    AsyncImage(
-                        model = if (product.imageUrl.startsWith("http")) product.imageUrl else "https://vsdkaijsiuzommgqibse.supabase.co/storage/v1/object/public/catalog/${product.imageUrl}",
-                        contentDescription = product.title,
-                        modifier = Modifier.fillMaxSize().padding(4.dp),
-                        contentScale = ContentScale.Fit
-                    )
-                } else {
-                    Text(
-                        text = when (product.categoryId) {
-                            "dairy" -> "🥛"
-                            "produce" -> "🥦"
-                            "instant" -> "🍜"
-                            "staples" -> "🍚"
-                            "beverages" -> "🧃"
-                            "bakery" -> "🍞"
-                            "cleaning" -> "🧼"
-                            else -> "🛍️"
-                        },
-                        fontSize = 34.sp
-                    )
-                }
+                val prodImg = product.imageUrl ?: GroceryCatalogData.getCategorySampleImage(product.categoryId)
+                AsyncImage(
+                    model = if (prodImg.startsWith("http")) prodImg else "https://vsdkaijsiuzommgqibse.supabase.co/storage/v1/object/public/catalog/$prodImg",
+                    contentDescription = product.title,
+                    modifier = Modifier.fillMaxSize().padding(4.dp),
+                    contentScale = ContentScale.Crop
+                )
 
-                // Blinkit 10m Delivery ETA Tag
+                // ETA Tag
                 Surface(
                     color = Color.White.copy(alpha = 0.9f),
                     shape = RoundedCornerShape(4.dp),
@@ -1261,7 +980,7 @@ fun GroceryProductCard(
 
             Spacer(modifier = Modifier.height(6.dp))
 
-            // Pack Size Badge or Variant Selector Pills (Express Quick Mart Single-Card Variant Switcher)
+            // Pack size or variant selector
             if (product.variants.size > 1) {
                 Row(
                     modifier = Modifier
@@ -1307,7 +1026,7 @@ fun GroceryProductCard(
 
             Spacer(modifier = Modifier.height(3.dp))
 
-            // Title & Brand (Blinkit 2-line uniform height)
+            // Title
             Text(
                 text = product.title,
                 fontSize = 12.sp,
@@ -1319,19 +1038,9 @@ fun GroceryProductCard(
                 lineHeight = 15.sp
             )
 
-            if (product.titleNe != null) {
-                Text(
-                    text = product.titleNe,
-                    fontSize = 9.5.sp,
-                    color = EvrryMutedText,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
+            Spacer(modifier = Modifier.height(8.dp))
 
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // Price Row + Stepper
+            // Price Row + Add Button / Stepper
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -1354,7 +1063,6 @@ fun GroceryProductCard(
                     }
                 }
 
-                // EXPRESS QUANTITY STEPPER (Add -> [- qty +])
                 if (isOutOfStock) {
                     Surface(
                         color = Color(0xFFF1F5F9),
@@ -1391,7 +1099,6 @@ fun GroceryProductCard(
                         )
                     }
                 } else {
-                    // Active Stepper
                     Surface(
                         color = Color(0xFF047857),
                         shape = RoundedCornerShape(8.dp)
@@ -1443,209 +1150,100 @@ fun GroceryProductCard(
 }
 
 /**
- * Partner Supermarket Store Card Component
- * Displays physical retail supermarkets (Bhatbhateni, Big Mart, Saleways, etc.)
- * with ratings, ETA (25-45m), minimum order limit, free delivery threshold, and aisles.
+ * 2x3 Blinkit-Style Category Collage Card with 4 mini images & item count badge
  */
 @Composable
-fun GroceryStoreCard(
-    store: GroceryStore,
-    onClick: () -> Unit
+private fun BlinkitCategoryCollageCard(
+    category: GroceryCategory,
+    displayLabel: String,
+    moreCountText: String,
+    sampleImages: List<String>,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     Surface(
-        color = Color.White,
         shape = RoundedCornerShape(16.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, EvrrySubtleBorder),
-        modifier = Modifier
-            .fillMaxWidth()
+        color = Color.White,
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE2E8F0)),
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
             .clickable { onClick() }
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            modifier = Modifier.padding(6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            // Header Row: Emoji icon + Name & Tagline + Badge
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Top,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            // 2x2 Mini Image Collage
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(1f)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color(0xFFF8FAFC))
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Color(0xFFECFDF5)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(text = store.emoji, fontSize = 26.sp)
-                }
-
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(
-                            text = store.name,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = EvrryDarkCharcoal
-                        )
-                        Surface(
-                            color = Color(0xFFFEF3C7),
-                            shape = RoundedCornerShape(6.dp)
-                        ) {
-                            Text(
-                                text = store.badge,
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.Black,
-                                color = Color(0xFF92400E),
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                            )
-                        }
+                Column(modifier = Modifier.fillMaxSize()) {
+                    Row(modifier = Modifier.weight(1f)) {
+                        MiniCollageImage(sampleImages.getOrNull(0), Modifier.weight(1f))
+                        MiniCollageImage(sampleImages.getOrNull(1), Modifier.weight(1f))
                     }
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = store.tagline,
-                        fontSize = 12.sp,
-                        color = EvrryMutedText,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-
-            // Location, Distance, Rating, ETA
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Text("📍", fontSize = 11.sp)
-                    Text(
-                        text = "${store.area} (${store.distanceKm} km)",
-                        fontSize = 11.sp,
-                        color = EvrryMutedText,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Surface(
-                        color = Color(0xFFFFFBEB),
-                        shape = RoundedCornerShape(6.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            Text("⭐", fontSize = 10.sp)
-                            Text(
-                                text = "${store.rating} (${store.reviewCount})",
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFFB45309)
-                            )
-                        }
-                    }
-
-                    Surface(
-                        color = Color(0xFFECFDF5),
-                        shape = RoundedCornerShape(6.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            Text("⚡", fontSize = 10.sp)
-                            Text(
-                                text = store.etaRange,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFF047857)
-                            )
-                        }
+                    Row(modifier = Modifier.weight(1f)) {
+                        MiniCollageImage(sampleImages.getOrNull(2), Modifier.weight(1f))
+                        MiniCollageImage(sampleImages.getOrNull(3), Modifier.weight(1f))
                     }
                 }
-            }
 
-            // Divider
-            HorizontalDivider(color = Color(0xFFF1F5F9), thickness = 1.dp)
-
-            // Economics & Policy Strip: Min Order & Free Delivery
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(
-                        text = "Min Rs ${store.minOrderNpr.toInt()}",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = EvrryDarkCharcoal
-                    )
-                    Text("•", fontSize = 11.sp, color = EvrryMutedText)
-                    Text(
-                        text = "Free above Rs ${store.freeDeliveryAboveNpr.toInt()}",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFF047857)
-                    )
-                }
-
+                // Count badge at bottom-left (+135 more)
                 Surface(
-                    color = Color(0xFF047857),
-                    shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier.clickable { onClick() }
+                    color = Color.White.copy(alpha = 0.95f),
+                    shape = RoundedCornerShape(4.dp),
+                    border = androidx.compose.foundation.BorderStroke(0.5.dp, Color(0xFFCBD5E1)),
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(3.dp)
                 ) {
                     Text(
-                        text = "Shop Store →",
-                        fontSize = 11.sp,
+                        text = moreCountText,
+                        fontSize = 8.5.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                        color = Color(0xFF475569),
+                        modifier = Modifier.padding(horizontal = 3.dp, vertical = 1.dp)
                     )
                 }
             }
 
-            // Aisles Preview Chips
-            if (store.aisles.isNotEmpty()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    store.aisles.take(4).forEach { aisle ->
-                        Surface(
-                            color = Color(0xFFF8FAFC),
-                            shape = RoundedCornerShape(6.dp),
-                            border = androidx.compose.foundation.BorderStroke(0.5.dp, EvrrySubtleBorder)
-                        ) {
-                            Text(
-                                text = aisle,
-                                fontSize = 10.sp,
-                                color = EvrryMutedText,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
-                            )
-                        }
-                    }
-                }
-            }
+            Text(
+                text = displayLabel,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                color = EvrryDarkCharcoal,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                lineHeight = 14.sp,
+                modifier = Modifier.heightIn(min = 28.dp)
+            )
         }
     }
 }
 
+@Composable
+private fun MiniCollageImage(imageUrl: String?, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(1.5.dp)
+            .clip(RoundedCornerShape(6.dp))
+            .background(Color(0xFFF1F5F9)),
+        contentAlignment = Alignment.Center
+    ) {
+        if (!imageUrl.isNullOrBlank()) {
+            AsyncImage(
+                model = imageUrl,
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop
+            )
+        }
+    }
+}

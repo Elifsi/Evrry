@@ -43,6 +43,25 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 > - **Backend:** Supabase (PostgREST, Realtime channels, Storage for KYC, RPCs `request_ride`, `submit_review`, etc.)
 > - **Architecture:** Clean MVVM + StateFlow/Combine + Hilt DI (Android) / ObservableObject (iOS)
 >
+> **⚠️ CONSUMER APP PRODUCTION-READINESS DIRECTIVES (`apps/consumer/`):**
+> 1. **Session Persistence**: Never rely on in-memory auth states alone. Must persist Supabase JWT tokens via `EncryptedSharedPreferences`/`DataStore` (Android) and `Keychain` (iOS). `SplashScreen` must auto-resume authenticated sessions.
+> 2. **Real Hardware Interactions & Runtime Permissions**:
+>    - Camera/QR: Must bind real CameraX (`PreviewView`) / AVFoundation (`AVCaptureSession`) and request runtime `CAMERA` permission before entering.
+>    - Location: Must request runtime `ACCESS_FINE_LOCATION` instead of silently defaulting to Thamel coordinates.
+>    - Audio: Must request `RECORD_AUDIO` for Voice Concierge and voice messaging.
+>    - Notifications: Must request `POST_NOTIFICATIONS` on Android 13+.
+> 3. **Live Backend Wiring**: Phase out hardcoded mock datasets (`FoodCatalogData`, `GroceryCatalogData`, fake drivers in `RideViewModel`) and connect to Supabase tables (`stores`, `catalog_items`, `inventory`, RPC `place_order`, RPC `request_ride`).
+> 4. **UI Minimalism & Anti-Clutter**:
+>    - Tighten screen horizontal padding to `16dp` and vertical gaps to `10-12dp`.
+>    - Purge verbose marketing paragraphs and lengthy disclaimers.
+>    - **App Settings**: Remove duplicate tabs ("Profile", "Vouchers", "Backup", "Support"). Repurpose strictly for actual app settings (Theme, Notifications, Permissions, Voice, Cache/Storage, Sound & Haptics).
+>    - **Change Password & Deletion**: Change password must be a clean navigation row opening a modal, not inlined on the screen. Account deletion must be consolidated into Privacy & Security.
+> 5. **Deployment & Docker References**:
+>    - Local/Staging stack: `./docker-compose.yml` (Redis 6379, OSRM 5000, Ollama 11434, LiveKit 7880, AI Gateway 8000).
+>    - OCI Production Scripts: `deploy/oci/setup-server.sh` and `deploy/oci/run-migrations.sh`.
+>    - Environment Master Template: `.env.example` (synced via `scripts/sync-secrets.sh`).
+>    - Production memory and gap analysis: `docs/architecture/consumer-production-memory.md`.
+>
 > **Running the Mobile Phone Prototype** (reference only):
 > Run `next dev` (and all npm commands) from `prototype/Phone/`, not the repository root.
 > The `node_modules/next/` package is installed at `prototype/Phone/node_modules/next/`.

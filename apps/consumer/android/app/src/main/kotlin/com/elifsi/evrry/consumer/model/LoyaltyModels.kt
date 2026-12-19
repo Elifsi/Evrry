@@ -18,30 +18,27 @@ enum class LoyaltyLeague(
     val primaryColorHex: Long,
     val secondaryColorHex: Long
 ) {
-    COPPER("copper", "Copper", 0, 1.0, "Standard loyalty points & basic concierge support", 0xFF94A3B8, 0xFF64748B),
-    BRONZE("bronze", "Bronze", 200, 1.1, "1.1x E-Coins multiplier on food & rides", 0xFFCD7F32, 0xFF8C531B),
-    SILVER("silver", "Silver", 800, 1.25, "1.25x E-Coins · 1 monthly free delivery voucher", 0xFF94A3B8, 0xFF475569),
-    PLATINUM("platinum", "Platinum", 2000, 1.5, "1.5x E-Coins · Zero ride platform fees · Priority support", 0xFF0284C7, 0xFF0369A1),
-    DIAMOND("diamond", "Diamond", 5000, 2.0, "2.0x E-Coins · VIP Concierge · Exclusive merchant rebates", 0xFF7C3AED, 0xFF5B21B6);
+    BRONZE("bronze", "Bronze Explorer", 0, 1.0, "Base 1x points · Standard booking commission", 0xFFCD7F32, 0xFF8C531B),
+    SILVER("silver", "Silver Voyager", 800, 1.25, "1.25x points multiplier · 10% off restaurant prep · Priority dispatch", 0xFF94A3B8, 0xFF475569),
+    GOLD("gold", "Gold Executive", 2000, 1.5, "1.5x points multiplier · Free delivery on orders > Rs 500 · Instant courier pairing", 0xFFF59E0B, 0xFFD97706),
+    PLATINUM("platinum", "Platinum VIP", 5000, 2.0, "2x points multiplier · Dedicated VIP concierge · Zero cancellation fees", 0xFF0284C7, 0xFF0369A1);
 
     companion object {
         fun fromPoints(points: Int): LoyaltyLeague {
             return when {
-                points >= DIAMOND.minPoints -> DIAMOND
                 points >= PLATINUM.minPoints -> PLATINUM
+                points >= GOLD.minPoints -> GOLD
                 points >= SILVER.minPoints -> SILVER
-                points >= BRONZE.minPoints -> BRONZE
-                else -> COPPER
+                else -> BRONZE
             }
         }
 
         fun nextLeague(current: LoyaltyLeague): LoyaltyLeague? {
             return when (current) {
-                COPPER -> BRONZE
                 BRONZE -> SILVER
-                SILVER -> PLATINUM
-                PLATINUM -> DIAMOND
-                DIAMOND -> null
+                SILVER -> GOLD
+                GOLD -> PLATINUM
+                PLATINUM -> null
             }
         }
     }

@@ -1,7 +1,21 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.serialization")
+}
+
+val localProperties = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) {
+        file.inputStream().use { load(it) }
+    }
+}
+
+fun readSecretConfig(key: String, defaultValue: String = ""): String {
+    val raw = localProperties.getProperty(key) ?: System.getenv(key) ?: defaultValue
+    return "\"" + raw.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 }
 
 android {
@@ -19,6 +33,12 @@ android {
         vectorDrawables {
             useSupportLibrary = true
         }
+
+        buildConfigField("String", "BAATO_ACCESS_TOKEN", readSecretConfig("BAATO_ACCESS_TOKEN"))
+        buildConfigField("String", "GEMINI_API_KEY", readSecretConfig("GEMINI_API_KEY"))
+        buildConfigField("String", "LIVEKIT_WS_URL", readSecretConfig("LIVEKIT_WS_URL"))
+        buildConfigField("String", "LIVEKIT_API_KEY", readSecretConfig("LIVEKIT_API_KEY"))
+        buildConfigField("String", "LIVEKIT_API_SECRET", readSecretConfig("LIVEKIT_API_SECRET"))
     }
 
     buildTypes {
@@ -35,6 +55,15 @@ android {
         }
     }
 
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a", "x86_64")
+            isUniversalApk = true
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -46,6 +75,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     composeOptions {
@@ -82,6 +112,16 @@ dependencies {
     implementation("javax.inject:javax.inject:1")
 
     implementation("io.coil-kt:coil-compose:2.6.0")
+
+    // CameraX and Barcode Scanning
+    implementation("androidx.camera:camera-camera2:1.3.4")
+    implementation("androidx.camera:camera-lifecycle:1.3.4")
+    implementation("androidx.camera:camera-view:1.3.4")
+    implementation("com.google.mlkit:barcode-scanning:17.3.0")
+
+    // LiveKit Android WebRTC SDK
+    implementation("io.livekit:livekit-android:2.11.1")
+
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }

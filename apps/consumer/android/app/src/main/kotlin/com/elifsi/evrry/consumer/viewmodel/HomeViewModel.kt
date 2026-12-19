@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.elifsi.evrry.consumer.model.VoiceAgentModel
 import com.elifsi.evrry.consumer.model.VoiceAgentRegistry
+import com.elifsi.evrry.consumer.network.EvrryAiService
+import com.elifsi.evrry.consumer.network.VoicePersona
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -19,7 +21,9 @@ data class ChatMessage(
 
 enum class VoiceState { IDLE, LISTENING, THINKING, SPEAKING }
 
-class HomeViewModel : ViewModel() {
+class HomeViewModel(
+    private val aiService: EvrryAiService = EvrryAiService()
+) : ViewModel() {
     private val _activeModel = MutableStateFlow<VoiceAgentModel>(VoiceAgentRegistry.ellie)
     val activeModel: StateFlow<VoiceAgentModel> = _activeModel.asStateFlow()
 
@@ -88,9 +92,16 @@ class HomeViewModel : ViewModel() {
         _caption.value = trimmed
 
         viewModelScope.launch {
-            delay(800)
+            val personaEnum = when (_activeModel.value.id.lowercase()) {
+                "rony" -> VoicePersona.RONY
+                "jenny" -> VoicePersona.JENNY
+                "suka" -> VoicePersona.SUKA
+                else -> VoicePersona.ELLIE
+            }
+            val res = aiService.chatWithConcierge(userText = trimmed, persona = personaEnum)
+            val replyText = res.getOrNull()?.reply ?: generateAutonomousReply(trimmed, _activeModel.value)
+
             _voiceState.value = VoiceState.SPEAKING
-            val replyText = generateAutonomousReply(trimmed, _activeModel.value)
             _messages.value = _messages.value + ChatMessage(isUser = false, text = replyText)
             _caption.value = replyText
             delay(1500)

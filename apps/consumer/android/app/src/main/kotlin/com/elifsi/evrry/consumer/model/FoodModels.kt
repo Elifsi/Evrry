@@ -73,7 +73,8 @@ object FoodCatalogData {
             isPureVeg = false,
             offer = "20% OFF up to Rs 250",
             gradientFrom = 0xFFF97316,
-            gradientTo = 0xFFB45309
+            gradientTo = 0xFFB45309,
+            imageUrl = "https://images.unsplash.com/photo-1513104890138-7c749659a591?w=1000&q=80"
         ),
         Restaurant(
             id = "rest-jimbuthakali",
@@ -87,7 +88,8 @@ object FoodCatalogData {
             isPureVeg = false,
             offer = "Free Jimbu Ghee & Timur Achar",
             gradientFrom = 0xFF16A34A,
-            gradientTo = 0xFF14532D
+            gradientTo = 0xFF14532D,
+            imageUrl = "https://images.unsplash.com/photo-1626777552726-4a6b54c97e46?w=1000&q=80"
         ),
         Restaurant(
             id = "rest-dalle",
@@ -101,7 +103,8 @@ object FoodCatalogData {
             isPureVeg = false,
             offer = "Flat Rs 100 OFF above Rs 600",
             gradientFrom = 0xFFEAB308,
-            gradientTo = 0xFF854D0E
+            gradientTo = 0xFF854D0E,
+            imageUrl = "https://images.unsplash.com/photo-1625242661157-e62f556b6279?w=1000&q=80"
         ),
         Restaurant(
             id = "rest-fireandice",
@@ -115,7 +118,8 @@ object FoodCatalogData {
             isPureVeg = false,
             offer = "Buy 1 Get 1 on Large Pizza",
             gradientFrom = 0xFFDC2626,
-            gradientTo = 0xFF7C2D12
+            gradientTo = 0xFF7C2D12,
+            imageUrl = "https://images.unsplash.com/photo-1579751626657-72bc17010498?w=1000&q=80"
         ),
         Restaurant(
             id = "rest-burgerhouse",
@@ -129,7 +133,8 @@ object FoodCatalogData {
             isPureVeg = false,
             offer = "Crunchy Combo Rs 120 OFF",
             gradientFrom = 0xFF92400E,
-            gradientTo = 0xFF451A03
+            gradientTo = 0xFF451A03,
+            imageUrl = "https://images.unsplash.com/photo-1550547660-d9450f859349?w=1000&q=80"
         ),
         Restaurant(
             id = "rest-mithomitho",
@@ -143,7 +148,8 @@ object FoodCatalogData {
             isPureVeg = true,
             offer = "15% OFF on Family Thali",
             gradientFrom = 0xFF0D9488,
-            gradientTo = 0xFF115E59
+            gradientTo = 0xFF115E59,
+            imageUrl = "https://images.unsplash.com/photo-1540420773420-3366772f4999?w=1000&q=80"
         )
     )
 
@@ -158,6 +164,7 @@ object FoodCatalogData {
             veg = true,
             isBestseller = true,
             menuSection = "Woodfired Pizza",
+            imageUrl = "https://images.unsplash.com/photo-1604382355076-af4b0eb60143?w=600&q=80",
             options = listOf(
                 FoodMenuItemOption("opt-rd-mar-1", "Regular Hand-Tossed Crust", 0.0),
                 FoodMenuItemOption("opt-rd-mar-2", "Thin & Crispy Crust", 50.0),
@@ -178,6 +185,7 @@ object FoodCatalogData {
             veg = false,
             isBestseller = true,
             menuSection = "Woodfired Pizza",
+            imageUrl = "https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=600&q=80",
             options = listOf(
                 FoodMenuItemOption("opt-rd-smk-1", "Standard Crust", 0.0),
                 FoodMenuItemOption("opt-rd-smk-2", "Thin Crust", 50.0),
@@ -195,6 +203,7 @@ object FoodCatalogData {
             subtitle = "Toasted sourdough, garlic, olive oil, vine ripe tomatoes, parmesan",
             priceNpr = 380.0,
             veg = true,
+            imageUrl = "https://images.unsplash.com/photo-1572695157366-5e585ab2b69f?w=600&q=80",
             menuSection = "Starters"
         ),
         FoodMenuItem(
@@ -204,6 +213,7 @@ object FoodCatalogData {
             subtitle = "Crispy bacon, egg yolk emulsion, black pepper, aged pecorino",
             priceNpr = 720.0,
             veg = false,
+            imageUrl = "https://images.unsplash.com/photo-1612874742237-6526221588e3?w=600&q=80",
             menuSection = "Pasta & Mains"
         ),
         FoodMenuItem(
@@ -213,6 +223,7 @@ object FoodCatalogData {
             subtitle = "Mustang organic apples, cinnamon glaze, vanilla custard drizzle",
             priceNpr = 420.0,
             veg = true,
+            imageUrl = "https://images.unsplash.com/photo-1568571780765-9276ac8b75a2?w=600&q=80",
             menuSection = "Desserts"
         ),
 
@@ -226,6 +237,7 @@ object FoodCatalogData {
             veg = false,
             isBestseller = true,
             menuSection = "Thakali Thali",
+            imageUrl = "https://images.unsplash.com/photo-1626777552726-4a6b54c97e46?w=600&q=80",
             options = listOf(
                 FoodMenuItemOption("opt-jt-th-1", "Steamed White Basmati Rice", 0.0),
                 FoodMenuItemOption("opt-jt-th-2", "Local Marsi Red Rice", 60.0),
@@ -246,6 +258,7 @@ object FoodCatalogData {
             veg = true,
             isBestseller = true,
             menuSection = "Thakali Thali",
+            imageUrl = "https://images.unsplash.com/photo-1546833999-b9f581a1996d?w=600&q=80",
             options = listOf(
                 FoodMenuItemOption("opt-jt-vth-1", "Steamed White Rice", 0.0),
                 FoodMenuItemOption("opt-jt-vth-2", "Kodo ko Dhindo", 60.0)
@@ -262,6 +275,7 @@ object FoodCatalogData {
             subtitle = "Sun-dried local chicken pan-fried with green chilies, onions & garlic",
             priceNpr = 450.0,
             veg = false,
+            imageUrl = "https://images.unsplash.com/photo-1599488615731-7e5c2823ff28?w=600&q=80",
             menuSection = "Starters & Khaja"
         ),
         FoodMenuItem(
@@ -271,6 +285,7 @@ object FoodCatalogData {
             subtitle = "Traditional buckwheat porridge cooked with organic clarified butter",
             priceNpr = 350.0,
             veg = true,
+            imageUrl = "https://images.unsplash.com/photo-1589302168068-964664d93dc0?w=600&q=80",
             menuSection = "Traditional Khaja"
         ),
 
@@ -284,6 +299,7 @@ object FoodCatalogData {
             veg = false,
             isBestseller = true,
             menuSection = "Momo Specials",
+            imageUrl = "https://images.unsplash.com/photo-1534422298391-e4f8c172dddb?w=600&q=80",
             options = listOf(
                 FoodMenuItemOption("opt-dl-cm-1", "Chicken (Medium Spicy)", 0.0),
                 FoodMenuItemOption("opt-dl-cm-2", "Buff (Extra Hot)", 20.0),
@@ -304,6 +320,7 @@ object FoodCatalogData {
             veg = false,
             isBestseller = true,
             menuSection = "Momo Specials",
+            imageUrl = "https://images.unsplash.com/photo-1625242661157-e62f556b6279?w=600&q=80",
             options = listOf(
                 FoodMenuItemOption("opt-dl-st-1", "Standard Steamed (10 Pcs)", 0.0),
                 FoodMenuItemOption("opt-dl-st-2", "Jhol Momo Gravy Style", 40.0),
@@ -321,6 +338,7 @@ object FoodCatalogData {
             subtitle = "Minced fresh cottage cheese, cabbage, ginger, scallions",
             priceNpr = 220.0,
             veg = true,
+            imageUrl = "https://images.unsplash.com/photo-1541696432-82c6da8ce7bf?w=600&q=80",
             menuSection = "Momo Specials"
         ),
         FoodMenuItem(
@@ -330,6 +348,7 @@ object FoodCatalogData {
             subtitle = "Wok tossed handmade noodles with shredded chicken, peppers & hot chili",
             priceNpr = 270.0,
             veg = false,
+            imageUrl = "https://images.unsplash.com/photo-1625398407796-82650a8c135f?w=600&q=80",
             menuSection = "Noodles & Rice"
         ),
 
@@ -342,6 +361,7 @@ object FoodCatalogData {
             priceNpr = 890.0,
             veg = false,
             isBestseller = true,
+            imageUrl = "https://images.unsplash.com/photo-1579751626657-72bc17010498?w=600&q=80",
             menuSection = "Pizzas"
         ),
         FoodMenuItem(
@@ -351,6 +371,7 @@ object FoodCatalogData {
             subtitle = "Mozzarella, gorgonzola, parmesan, yak cheese blend",
             priceNpr = 820.0,
             veg = true,
+            imageUrl = "https://images.unsplash.com/photo-1573821663912-569905455b1a?w=600&q=80",
             menuSection = "Pizzas"
         ),
         FoodMenuItem(
@@ -360,6 +381,7 @@ object FoodCatalogData {
             subtitle = "Choice of Dark Chocolate, Wild Pistachio, or Strawberry Cream",
             priceNpr = 350.0,
             veg = true,
+            imageUrl = "https://images.unsplash.com/photo-1571877227200-a0d98ea607e9?w=600&q=80",
             menuSection = "Desserts"
         ),
 
@@ -372,6 +394,7 @@ object FoodCatalogData {
             priceNpr = 320.0,
             veg = false,
             isBestseller = true,
+            imageUrl = "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=600&q=80",
             menuSection = "Burgers"
         ),
         FoodMenuItem(
@@ -382,6 +405,7 @@ object FoodCatalogData {
             priceNpr = 480.0,
             veg = false,
             isBestseller = true,
+            imageUrl = "https://images.unsplash.com/photo-1562967914-608f82629710?w=600&q=80",
             menuSection = "Fried Chicken"
         ),
         FoodMenuItem(
@@ -391,6 +415,7 @@ object FoodCatalogData {
             subtitle = "Crinkle cut potatoes smothered with warm cheese sauce and jalapeños",
             priceNpr = 210.0,
             veg = true,
+            imageUrl = "https://images.unsplash.com/photo-1576107232684-1279f3908594?w=600&q=80",
             menuSection = "Sides"
         ),
 
@@ -403,6 +428,7 @@ object FoodCatalogData {
             priceNpr = 220.0,
             veg = true,
             isBestseller = true,
+            imageUrl = "https://images.unsplash.com/photo-1589301760014-d929f3979dbc?w=600&q=80",
             menuSection = "South Indian"
         ),
         FoodMenuItem(
@@ -413,6 +439,7 @@ object FoodCatalogData {
             priceNpr = 260.0,
             veg = true,
             isBestseller = true,
+            imageUrl = "https://images.unsplash.com/photo-1631452180519-c014fe946bc7?w=600&q=80",
             menuSection = "Nepali Khaja"
         ),
         FoodMenuItem(
@@ -422,6 +449,7 @@ object FoodCatalogData {
             subtitle = "Rich sweet churned organic yogurt, rose water, crushed nuts",
             priceNpr = 140.0,
             veg = true,
+            imageUrl = "https://images.unsplash.com/photo-1551024709-8f23befc6f87?w=600&q=80",
             menuSection = "Beverages"
         )
     )
@@ -441,6 +469,7 @@ fun FoodMenuItem.toCatalogItem(restaurant: Restaurant): CatalogItem {
         vendorId = restaurant.id,
         rating = restaurant.rating,
         etaMinutes = restaurant.deliveryEtaMinutes,
+        imageUrl = imageUrl,
         tags = if (isBestseller) listOf("Bestseller") else emptyList()
     )
 }

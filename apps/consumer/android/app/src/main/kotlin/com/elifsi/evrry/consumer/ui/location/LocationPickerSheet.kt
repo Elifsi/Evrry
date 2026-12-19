@@ -1,8 +1,10 @@
 package com.elifsi.evrry.consumer.ui.location
 
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -34,8 +36,8 @@ import kotlinx.coroutines.launch
  * Platform: Evrry Super App
  * Elifsi Technologies Private Limited
  *
- * Allows users to choose locations via GPS fix, place search,
- * saved places (Home/Office), or popular Kathmandu hotspots.
+ * Allows users to choose locations via live GPS fix (with runtime permission prompt),
+ * place search, saved places (Home/Office), or popular Kathmandu hotspots.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -55,6 +57,22 @@ fun LocationPickerSheet(
     var searchResults by remember { mutableStateOf<List<LocationPoint>>(emptyList()) }
     var isLocating by remember { mutableStateOf(false) }
 
+    // Runtime Permission Launcher for Fine & Coarse Location
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { permissions ->
+        val granted = permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+                permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        if (granted) {
+            isLocating = true
+            coroutineScope.launch {
+                val pt = locationService.getCurrentLocation(context)
+                isLocating = false
+                onLocationSelected(pt)
+            }
+        }
+    }
+
     LaunchedEffect(searchQuery) {
         searchResults = locationService.searchPlaces(searchQuery)
     }
@@ -63,14 +81,14 @@ fun LocationPickerSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = Color.White,
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // SHEET HEADER
             Row(
@@ -80,7 +98,7 @@ fun LocationPickerSheet(
             ) {
                 Text(
                     text = title,
-                    fontSize = 18.sp,
+                    fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
                     color = EvrryDarkCharcoal
                 )
@@ -99,7 +117,7 @@ fun LocationPickerSheet(
                 onValueChange = { searchQuery = it },
                 modifier = Modifier.fillMaxWidth(),
                 placeholder = {
-                    Text("Search street, area or landmark…", fontSize = 14.sp, color = EvrryMutedText)
+                    Text("Search street, area or landmark…", fontSize = 13.sp, color = EvrryMutedText)
                 },
                 leadingIcon = {
                     Icon(
@@ -116,44 +134,53 @@ fun LocationPickerSheet(
                     }
                 },
                 singleLine = true,
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(12.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = EvrryPrimaryBlue,
                     unfocusedBorderColor = EvrrySubtleBorder
                 )
             )
 
-            // "USE CURRENT LOCATION" BUTTON
+            // "USE CURRENT LOCATION" BUTTON (With Runtime Permission Check)
             Surface(
                 onClick = {
-                    isLocating = true
-                    coroutineScope.launch {
-                        val pt = locationService.getCurrentLocation(context)
-                        isLocating = false
-                        onLocationSelected(pt)
+                    if (!locationService.hasLocationPermission(context)) {
+                        locationPermissionLauncher.launch(
+                            arrayOf(
+                                Manifest.permission.ACCESS_FINE_LOCATION,
+                                Manifest.permission.ACCESS_COARSE_LOCATION
+                            )
+                        )
+                    } else {
+                        isLocating = true
+                        coroutineScope.launch {
+                            val pt = locationService.getCurrentLocation(context)
+                            isLocating = false
+                            onLocationSelected(pt)
+                        }
                     }
                 },
                 color = Color(0xFFEFF6FF),
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(12.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .border(1.dp, EvrryPrimaryBlue.copy(alpha = 0.3f), RoundedCornerShape(14.dp))
+                    .border(1.dp, EvrryPrimaryBlue.copy(alpha = 0.25f), RoundedCornerShape(12.dp))
             ) {
                 Row(
-                    modifier = Modifier.padding(14.dp),
+                    modifier = Modifier.padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(36.dp)
+                            .size(34.dp)
                             .clip(CircleShape)
                             .background(EvrryPrimaryBlue),
                         contentAlignment = Alignment.Center
                     ) {
                         if (isLocating) {
                             CircularProgressIndicator(
-                                modifier = Modifier.size(18.dp),
+                                modifier = Modifier.size(16.dp),
                                 color = Color.White,
                                 strokeWidth = 2.dp
                             )
@@ -162,7 +189,7 @@ fun LocationPickerSheet(
                                 imageVector = Icons.Default.MyLocation,
                                 contentDescription = "GPS",
                                 tint = Color.White,
-                                modifier = Modifier.size(20.dp)
+                                modifier = Modifier.size(18.dp)
                             )
                         }
                     }
@@ -171,7 +198,7 @@ fun LocationPickerSheet(
                         Text(
                             text = "Use Current Location",
                             fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp,
+                            fontSize = 13.sp,
                             color = EvrryPrimaryBlue
                         )
                         Text(
@@ -242,8 +269,8 @@ fun LocationPickerSheet(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 280.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                    .heightIn(max = 260.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 items(searchResults) { point ->
                     Surface(
@@ -255,13 +282,13 @@ fun LocationPickerSheet(
                             .border(1.dp, EvrrySubtleBorder, RoundedCornerShape(12.dp))
                     ) {
                         Row(
-                            modifier = Modifier.padding(12.dp),
+                            modifier = Modifier.padding(10.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(32.dp)
+                                    .size(30.dp)
                                     .clip(CircleShape)
                                     .background(Color(0xFFF1F5F9)),
                                 contentAlignment = Alignment.Center
@@ -270,13 +297,13 @@ fun LocationPickerSheet(
                                     imageVector = Icons.Default.LocationOn,
                                     contentDescription = "Pin",
                                     tint = EvrryDarkCharcoal,
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier.size(16.dp)
                                 )
                             }
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = point.label,
-                                    fontSize = 14.sp,
+                                    fontSize = 13.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = EvrryDarkCharcoal
                                 )

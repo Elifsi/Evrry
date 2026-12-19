@@ -10,6 +10,17 @@
 -- ============================================================================
 
 -- Outbox Email Dispatch Queue
+CREATE OR REPLACE FUNCTION public.has_role(p_uid uuid, p_role text)
+RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.profiles
+    WHERE id = p_uid AND (role::text = p_role OR (p_role = 'superadmin' AND role::text IN ('admin', 'superadmin'))) AND status = 'active'
+  );
+$$;
+
 CREATE TABLE public.email_dispatch_queue (
   id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   recipient_email  TEXT NOT NULL CHECK (recipient_email ~* '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$'),
